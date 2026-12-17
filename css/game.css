@@ -1,0 +1,121 @@
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(11, 18, 32, 0.84);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .hud-pill {
+      background: rgba(9, 15, 28, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    #touchControls { display: none; }
+    @media (pointer: coarse) { #touchControls { display: flex; } }
+    #touchThrough { background-color: rgba(56, 189, 248, 0.85); }
+    #touchSlide { background-color: rgba(251, 113, 133, 0.85); }
+    #app, #app button { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+    #app .hud-pill, #app .glass-panel { border-radius: 4px; background: rgba(10, 14, 22, 0.92); border-color: rgba(255,255,255,0.09); }
+    #app .rounded-2xl, #app .rounded-xl, #app .rounded-lg, #app .rounded-3xl { border-radius: 4px; }
+    #topHud > .hud-pill:first-child { border-top: 3px solid #e2e8f0; }
+    #homeScore, #awayScore { color: #fff; font-size: 1.7rem; }
+    #startMatchBtn, #playAgainBtn { background: #f8fafc; color: #0a0e16; font-size: 1.05rem; }
+    @media (max-width: 640px) { #centerBanner { top: 9.5rem; } #topHud button { padding: 6px 10px; } }
+
+    /* V15: referee decision HUD + card chip (explicit CSS) */
+    #refHud { position: fixed; left: 50%; transform: translateX(-50%); bottom: 92px; z-index: 20; pointer-events: none; }
+    #refHud.hidden { display: none; }
+    #refHud > div { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-radius: 4px; background: rgba(10, 14, 22, 0.93); border: 1px solid rgba(251, 191, 36, 0.35); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
+    #refDecision { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 15px; letter-spacing: 0.05em; text-transform: uppercase; color: #fff; white-space: nowrap; text-align: center; }
+    #refHint { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #cbd5e1; white-space: nowrap; text-align: center; }
+    #refCardIcon { display: inline-block; width: 16px; height: 23px; border-radius: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.55); flex: 0 0 auto; }
+    #refCardIcon.hidden { display: none; }
+    #homeCards span, #awayCards span { display: inline-block; width: 8px; height: 12px; border-radius: 1px; margin-right: 2px; }
+
+
+    /* V8: WebGL 3D players + 2D UI overlay layer */
+    #gameCanvas { position: fixed; inset: 0; z-index: 1; }
+    canvas#glCanvas, canvas#uiCanvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none;
+    }
+    canvas#glCanvas { z-index: 4; }
+    canvas#uiCanvas { z-index: 5; }
+
+    /* ===== V17: stamina tiers, sub notice, substitutions panel ===== */
+    #staminaBar.stam-green { background: linear-gradient(90deg, #34d399, #67e8f9); }
+    #staminaBar.stam-yellow { background: linear-gradient(90deg, #fbbf24, #fde047); }
+    #staminaBar.stam-red { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+    #staminaText.stam-green { color: #6ee7b7; }
+    #staminaText.stam-yellow { color: #fcd34d; }
+    #staminaText.stam-red { color: #fb7185; }
+
+    /* ===== V18: HUD stamina meter readability ===== */
+    #staminaText { font-size: 12px; font-weight: 800; letter-spacing: 0.03em; }
+    #staminaTrack { height: 10px; }
+
+    #subNotice { position: fixed; left: 50%; transform: translateX(-50%); bottom: 148px; z-index: 22; pointer-events: none; display: none; }
+    #subNotice.show { display: block; }
+    #subNotice > div { display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-radius: 4px; background: rgba(10, 14, 22, 0.94); border: 1px solid rgba(56, 189, 248, 0.5); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: 0.05em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+    #subNotice .sub-tag { font-size: 11px; font-weight: 800; color: #0a0e16; background: #38bdf8; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.08em; }
+
+    .v17-subs-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 4px; background: rgba(2, 6, 23, 0.6); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .v17-subs-label { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #cbd5e1; }
+    #subsInfo { margin-top: 3px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; }
+    #openSubsBtn { padding: 9px 20px; border-radius: 4px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 13px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; border: 1px solid rgba(56, 189, 248, 0.55); background: rgba(8, 51, 68, 0.8); color: #7dd3fc; }
+    #openSubsBtn:hover { background: rgba(8, 51, 68, 1); }
+    #openSubsBtn:disabled { opacity: 0.45; cursor: not-allowed; border-color: rgba(255, 255, 255, 0.12); color: #94a3b8; background: rgba(15, 23, 42, 0.6); }
+
+    #subsPanel { position: fixed; inset: 0; z-index: 40; display: none; align-items: flex-start; justify-content: center; padding: 14px; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(6px); overflow-y: auto; }
+    #subsPanel.open { display: flex; }
+    #subsPanel .subs-card { width: 100%; max-width: 780px; margin: auto; padding: 18px 20px; border-radius: 4px; background: rgba(10, 14, 22, 0.97); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+    .subs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .subs-title { font-size: 24px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; line-height: 1.05; }
+    .subs-sub { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8; }
+    .subs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 640px) { .subs-cols { grid-template-columns: 1fr; } }
+    .subs-col-title { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #38bdf8; margin-bottom: 6px; }
+    .sub-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; margin-bottom: 6px; border-radius: 4px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.09); color: #e2e8f0; text-align: left; cursor: pointer; font-family: inherit; }
+    .sub-row:hover { border-color: rgba(56, 189, 248, 0.55); }
+    .sub-row.sel { border-color: #22d3ee; background: rgba(8, 51, 68, 0.9); box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.55) inset; }
+    .sub-row.used { opacity: 0.42; cursor: not-allowed; }
+    .sub-row.used:hover { border-color: rgba(255, 255, 255, 0.09); }
+    .sub-num { width: 26px; flex: 0 0 26px; text-align: center; font-size: 15px; font-weight: 900; color: #f8fafc; background: rgba(255, 255, 255, 0.09); border-radius: 3px; padding: 2px 0; }
+    .sub-name { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-pos { flex: 0 0 44px; text-align: center; font-size: 11px; font-weight: 900; letter-spacing: 0.06em; color: #0a0e16; background: #cbd5e1; border-radius: 3px; padding: 2px 0; }
+    .sub-pos.gk { background: #fbbf24; }
+    .sub-stam { flex: 0 0 96px; display: flex; align-items: center; gap: 6px; }
+    .sub-stam-track { flex: 1 1 auto; height: 8px; border-radius: 2px; background: rgba(2, 6, 23, 0.95); border: 1px solid rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .sub-stam-fill { display: block; height: 100%; }
+    .sub-stam-txt { flex: 0 0 32px; text-align: right; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: #cbd5e1; }
+    .subs-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+    .subs-msg { flex: 1 1 100%; min-height: 18px; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #7dd3fc; }
+    .subs-msg.warn { color: #fbbf24; }
+    .subs-msg.ok { color: #34d399; }
+    #subsPick { flex: 1 1 auto; }
+    .subs-btn { padding: 10px 18px; border-radius: 4px; font-family: inherit; font-size: 13px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .subs-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .subs-btn.primary { background: #22d3ee; border-color: #22d3ee; color: #0a0e16; }
+    .subs-btn.primary:hover { background: #67e8f9; }
+    .subs-btn.primary:disabled { opacity: 0.35; cursor: not-allowed; background: #22d3ee; }
+  
