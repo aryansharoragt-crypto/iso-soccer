@@ -257,6 +257,21 @@
           </div>
         </div>
 
+        <!-- V16 Graphics Quality -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Graphics Quality</label>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-950/70 border border-white/10">
+              <button data-quality="auto" class="quality-btn py-1.5 rounded-lg text-[11px] font-bold uppercase bg-cyan-500 text-slate-950 shadow transition">Auto</button>
+              <button data-quality="high" class="quality-btn py-1.5 rounded-lg text-[11px] font-bold uppercase text-slate-400 hover:text-white transition">High</button>
+              <button data-quality="low" class="quality-btn py-1.5 rounded-lg text-[11px] font-bold uppercase text-slate-400 hover:text-white transition">Low</button>
+            </div>
+          </div>
+          <div class="sm:col-span-2 flex items-end">
+            <p id="qualityHint" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 leading-relaxed">Auto adjusts render scale to hold frame rate. Pick Low on weak or low-end devices.</p>
+          </div>
+        </div>
+
         <p class="mb-5 text-sm text-slate-400 leading-relaxed">Move WASD or arrows. Sprint Shift. Shoot hold Space. Pass or switch X (hold X to charge a pass). Hold R to charge a through ball. Send a run F.<br>Defending: jockey hold Z, tackle C, slide V, second-man press hold E.<br>With the ball: J roulette, L feint cut, K chop, I flick.</p>
 
         <!-- Action Buttons -->
@@ -515,6 +530,105 @@
       wide: { backDist: 780, baseZ: 390, focalMult: 0.92, ballWeight: 0.70, followTime: 0.22 }
     };
 
+    // =========================================================================
+    // V16: GRAPHICS QUALITY SYSTEM (Auto / High / Low)
+    // Visual only: it never changes rules, physics, AI, play speed or inputs.
+    // =========================================================================
+    const GFX_AUTO_LEVELS = [
+      { webglScale: 1.00, farStride: 1, particleCap: 420, msaa: true,  crowdDetail: 1 },    // 0 = High (same look as V15)
+      { webglScale: 0.88, farStride: 2, particleCap: 260, msaa: true,  crowdDetail: 0.75 }, // 1
+      { webglScale: 0.78, farStride: 2, particleCap: 180, msaa: false, crowdDetail: 0.5 },  // 2
+      { webglScale: 0.68, farStride: 3, particleCap: 120, msaa: false, crowdDetail: 0.5 }   // 3
+    ];
+    const GFX_HIGH_PROFILE = { webglScale: 1.00, farStride: 1, particleCap: 420, msaa: true, crowdDetail: 1, dpr2d: 2, dprUI: 2 };
+    const GFX_LOW_PROFILE = { webglScale: 0.68, farStride: 2, particleCap: 96, msaa: false, crowdDetail: 0.5, dpr2d: 1.25, dprUI: 1.25 };
+    const GFX = {
+      mode: 'auto', autoLevel: 0,
+      _profileDirty: true, _cache: null,
+      _last: 0, _sum: 0, _n: 0, _workSum: 0, _warm: 0, _fastWins: 0, _lastDrop: -1e9, _slowAt: [0, 0, 0, 0]
+    };
+    let menuNeedsDraw = true, menuRendered3D = false;
+    try {
+      const savedGfx = localStorage.getItem('iso_gfx_quality');
+      if (savedGfx === 'auto' || savedGfx === 'high' || savedGfx === 'low') GFX.mode = savedGfx;
+    } catch (err) {}
+
+    function gfxProfile() {
+      if (GFX._cache && !GFX._profileDirty) return GFX._cache;
+      let p;
+      if (GFX.mode === 'low') p = GFX_LOW_PROFILE;
+      else if (GFX.mode === 'high') p = GFX_HIGH_PROFILE;
+      else {
+        const lv = GFX_AUTO_LEVELS[GFX.autoLevel] || GFX_AUTO_LEVELS[0];
+        p = { webglScale: lv.webglScale, farStride: lv.farStride, particleCap: lv.particleCap, msaa: lv.msaa, crowdDetail: lv.crowdDetail, dpr2d: 2, dprUI: 2 };
+      }
+      GFX._cache = p; GFX._profileDirty = false;
+      return p;
+    }
+    function gfxResetPerf(warmFrames) {
+      GFX._last = 0; GFX._sum = 0; GFX._n = 0; GFX._workSum = 0; GFX._fastWins = 0;
+      GFX._warm = warmFrames == null ? 24 : warmFrames;
+    }
+    function gfxApplyAutoLevel() {
+      GFX._profileDirty = true; GFX._cache = null;
+      // 2D HUD DPR does not change between Auto levels, so only the 3D canvas/renderer is updated.
+      if (window.isoApplyQuality) window.isoApplyQuality();
+      else if (window.isoResize) window.isoResize();
+      GFX._warm = 30; GFX._last = 0; GFX._sum = 0; GFX._n = 0; GFX._workSum = 0;
+    }
+    function gfxSetMode(mode) {
+      if (mode !== 'auto' && mode !== 'high' && mode !== 'low') mode = 'auto';
+      GFX.mode = mode; GFX.autoLevel = 0;
+      try { localStorage.setItem('iso_gfx_quality', mode); } catch (err) {}
+      GFX._profileDirty = true; GFX._cache = null;
+      if (typeof resizeCanvas === 'function') resizeCanvas();
+      if (window.isoResize) window.isoResize();
+      if (window.isoApplyQuality) window.isoApplyQuality();
+      menuNeedsDraw = true; menuRendered3D = false;
+      gfxResetPerf(36);
+    }
+    // Called once per real main-loop frame. Steps Auto quality down when frames run slow and back up when there is headroom.
+    function gfxFrameTick(now, workMs, paused) {
+      if (GFX.mode !== 'auto' || paused) { GFX._last = 0; GFX._sum = 0; GFX._n = 0; GFX._workSum = 0; return; }
+      if (!GFX._last) { GFX._last = now; return; }
+      const dtMs = now - GFX._last; GFX._last = now;
+      if (dtMs < 4 || dtMs > 1200) { GFX._sum = 0; GFX._n = 0; GFX._workSum = 0; return; }
+      if (GFX._warm > 0) { GFX._warm--; return; }
+      GFX._sum += dtMs; GFX._n++; GFX._workSum += workMs;
+      if (GFX._sum < 1100 || GFX._n < 12) return;
+      const avg = GFX._sum / GFX._n, work = GFX._workSum / GFX._n;
+      GFX._sum = 0; GFX._n = 0; GFX._workSum = 0;
+      const lvl = GFX.autoLevel, last = GFX_AUTO_LEVELS.length - 1;
+      if (avg > 21.5 && lvl < last) {
+        GFX.autoLevel = lvl + 1; GFX._fastWins = 0; GFX._lastDrop = now; GFX._slowAt[lvl] = now;
+        gfxApplyAutoLevel();
+      } else if (avg < 17.5 && work < 7 && lvl > 0 && now - GFX._lastDrop > 8000 && now - GFX._slowAt[lvl - 1] > 25000) {
+        GFX._fastWins++;
+        if (GFX._fastWins >= 4) { GFX.autoLevel = lvl - 1; GFX._fastWins = 0; gfxApplyAutoLevel(); }
+      } else if (avg >= 21.5) {
+        GFX._fastWins = 0;
+      }
+    }
+    window.ISO_GFX = {
+      get mode() { return GFX.mode; },
+      get level() { return GFX.mode === 'low' ? 'low' : (GFX.mode === 'high' ? 'high' : GFX.autoLevel); },
+      setMode: gfxSetMode,
+      profile: gfxProfile,
+      webglScale: function () { return gfxProfile().webglScale; },
+      antialias: function () { return gfxProfile().msaa !== false; },
+      uiDpr: function () { return Math.min(window.devicePixelRatio || 1, 2, gfxProfile().dprUI); },
+      gameDpr: function () { return Math.min(window.devicePixelRatio || 1, 2, gfxProfile().dpr2d); },
+      resetPerf: gfxResetPerf
+    };
+    window.isoPerf = {
+      info: function () {
+        const p = gfxProfile();
+        return { mode: GFX.mode, level: GFX.mode === 'low' ? 'low' : (GFX.mode === 'high' ? 'high' : GFX.autoLevel), autoLevel: GFX.autoLevel,
+          webglScale: p.webglScale, farStride: p.farStride, particleCap: p.particleCap, msaa: p.msaa, crowdDetail: p.crowdDetail, dpr2d: p.dpr2d, dprUI: p.dprUI };
+      },
+      setMode: gfxSetMode
+    };
+
     const gameState = {
       phase: 'menu', // 'menu' | 'playing' | 'goal_celebration' | 'gameover'
       mode: 'first5', // 'first5' | 'timed3'
@@ -579,7 +693,10 @@
           this.bed = c.createGain(); this.bed.gain.value = 0;
           src.connect(lp); lp.connect(this.bed); this.bed.connect(c.destination); src.start();
         }
-        this.bed.gain.setTargetAtTime(this.enabled ? level : 0, this.ctx.currentTime, 0.4);
+        const crowdTarget = this.enabled ? level : 0;
+        if (this._crowdTarget != null && Math.abs(this._crowdTarget - crowdTarget) < 0.01) return;
+        this._crowdTarget = crowdTarget;
+        this.bed.gain.setTargetAtTime(crowdTarget, this.ctx.currentTime, 0.4);
       }
       playKick(intensity = 0.7) {
         if (!this.enabled || !this.ctx) return;
@@ -2953,18 +3070,24 @@
     }
 
     function spawnParticles(x, y, z, color, count, speedMax, life) {
+      // V16: cap the active particle count on lower quality profiles. All random draws still run
+      // in the same order as V15 so gameplay randomness is unchanged.
+      const cap = gfxProfile().particleCap;
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
         const spd = 25 + Math.random() * speedMax;
+        const vz = 45 + Math.random() * 110;
+        const lifeM = life * (0.7 + Math.random() * 0.45);
+        if (particles.length >= cap) continue;
         particles.push({
           x,
           y,
           z,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
-          vz: 45 + Math.random() * 110,
+          vz,
           color,
-          life: life * (0.7 + Math.random() * 0.45),
+          life: lifeM,
           maxLife: life
         });
       }
@@ -3252,56 +3375,312 @@
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
 
-    function drawStadium() {
-      const cheer = gameState.phase === 'goal_celebration';
-      const t = performance.now() / 1000;
-      const visible = [];
-      for (const b of STAND) {
-        const c = worldToIso(b.cx, b.cy, b.cz);
-        if (c.depth < 100) continue;
-        if (c.x < -260 || c.x > viewState.width + 260 || c.y < -300 || c.y > viewState.height + 260) continue;
-        const q = b.pts.map(v => worldToIso(v[0], v[1], v[2]));
-        visible.push({ b, q, depth: c.depth });
-      }
-      visible.sort((a, b) => b.depth - a.depth);
-      for (const { b, q } of visible) {
-        drawQuad(q[3], q[2], q[4], q[5], b.row % 2 ? '#1b2334' : '#222b3f');
-        drawQuad(q[0], q[1], q[2], q[3], '#0d1422');
-        b.fans.forEach(([x, y, z, color, ph]) => {
-          const v = worldToIso(x, y, z + (cheer ? Math.abs(Math.sin(t * 8 + ph)) * 7 : 0));
-          if (v.depth < 90) return;
-          if (v.x < -30 || v.x > viewState.width + 30 || v.y < -30 || v.y > viewState.height + 30) return;
-          const d = 15 * v.scaleFactor;
-          ctx.fillStyle = color; ctx.fillRect(v.x - d / 2, v.y - d, d, d * 1.15);
-          ctx.fillStyle = '#c99a75'; ctx.fillRect(v.x - d * 0.28, v.y - d * 1.55, d * 0.56, d * 0.56);
-          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(v.x - d / 2, v.y - d * 0.15, d, d * 0.3);
-        });
-        if (b.top) {
-          const a = worldToIso(b.pts[4][0], b.pts[4][1], b.pts[4][2] + 28), c = worldToIso(b.pts[5][0], b.pts[5][1], b.pts[5][2] + 28);
-          drawQuad(q[5], q[4], a, c, '#080d18', '#2b3a52', 1);
-          const c0 = worldToIso(b.pts[5][0], b.pts[5][1], b.pts[5][2] + 6);
-          const a0 = worldToIso(b.pts[4][0], b.pts[4][1], b.pts[4][2] + 6);
-          const a1 = worldToIso(b.pts[4][0], b.pts[4][1], b.pts[4][2] + 12);
-          const c1 = worldToIso(b.pts[5][0], b.pts[5][1], b.pts[5][2] + 12);
-          drawQuad(c0, a0, a1, c1, 'rgba(56,189,248,0.35)');
+    // =========================================================================
+    // V16 fast 2D arena. The camera basis is computed once per frame and all static
+    // geometry is precomputed once at load, so drawing allocates no objects and
+    // batches paths/gradients. Pixels match V15 (same quads, colours, order).
+    // =========================================================================
+    const _PJ = { rx: 1, ry: 0, ux: 0, uy: 0, uz: 0, fx: 1, fy: 0, fz: 0, cx: 0, cy: 0, cz: 0, focal: 633, sx: 0, sy: 0, hw: 0, hy: 0, W: 0, H: 0 };
+    function pjBasis() {
+      const vs = viewState;
+      const fx = vs.lookX - vs.camX, fy = vs.lookY - vs.camY, fz = vs.lookZ - vs.camZ;
+      const fl = Math.hypot(fx, fy, fz) || 1;
+      const fwdX = fx / fl, fwdY = fy / fl, fwdZ = fz / fl;
+      let rX = -fwdY, rY = fwdX;
+      const rl = Math.hypot(rX, rY) || 1;
+      rX /= rl; rY /= rl;
+      const P = _PJ;
+      P.rx = rX; P.ry = rY;
+      P.fx = fwdX; P.fy = fwdY; P.fz = fwdZ;
+      P.ux = -(rY * fwdZ);
+      P.uy = rX * fwdZ;
+      P.uz = -(rX * fwdY - rY * fwdX);
+      P.cx = vs.camX; P.cy = vs.camY; P.cz = vs.camZ;
+      P.focal = vs.focalLength; P.sx = vs.sx || 0; P.sy = vs.sy || 0;
+      P.W = vs.width; P.H = vs.height;
+      P.hw = vs.width * 0.5; P.hy = vs.height * 0.52;
+    }
+    function pjOut(out, wx, wy, wz) {
+      const P = _PJ;
+      const dx = wx - P.cx, dy = wy - P.cy, dz = wz - P.cz;
+      const rawZ = dx * P.fx + dy * P.fy + dz * P.fz;
+      const cz = rawZ > 1.5 ? rawZ : 1.5;
+      const scale = P.focal / cz < 8.5 ? P.focal / cz : 8.5;
+      out.x = P.hw + (dx * P.rx + dy * P.ry) * scale + P.sx;
+      out.y = P.hy - (dx * P.ux + dy * P.uy + dz * P.uz) * scale + P.sy;
+      out.s = scale; out.d = cz; out.v = rawZ > 1.0;
+      return out;
+    }
+    // scratch points (never allocated inside the frame loop)
+    const _pa = { x: 0, y: 0, s: 0, d: 0, v: false }, _pb = { x: 0, y: 0, s: 0, d: 0, v: false };
+    const _pc = { x: 0, y: 0, s: 0, d: 0, v: false }, _pd = { x: 0, y: 0, s: 0, d: 0, v: false };
+    const _pe = { x: 0, y: 0, s: 0, d: 0, v: false }, _pf = { x: 0, y: 0, s: 0, d: 0, v: false };
+    const _pg = { x: 0, y: 0, s: 0, d: 0, v: false }, _ph = { x: 0, y: 0, s: 0, d: 0, v: false };
+    const _pi = { x: 0, y: 0, s: 0, d: 0, v: false }, _pj2 = { x: 0, y: 0, s: 0, d: 0, v: false };
+
+    function fastQuad(a, b, c, d, fillStyle, strokeStyle, lineWidth) {
+      if (!a.v && !b.v && !c.v && !d.v) return;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+      ctx.closePath();
+      if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+      if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.stroke(); }
+    }
+    function quadPath(a, b, c, d) {
+      if (!a.v && !b.v && !c.v && !d.v) return;
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+    }
+    function flatQuadPath(x0, x1, y0, y1, z) {
+      const a = pjOut(_pa, x0, y0, z), b = pjOut(_pb, x1, y0, z), c = pjOut(_pc, x1, y1, z), d = pjOut(_pd, x0, y1, z);
+      if (!a.v && !b.v && !c.v && !d.v) return;
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
+    }
+    // Batched version of V15 drawSubdividedPitchQuad: same cells and same skip rule (cells with all 4 corners
+    // behind the camera are skipped), added to the current path. Keeps near-camera clipping identical to V15.
+    function subQuadPath(x0, x1, y0, y1, z, segsX, segsY) {
+      for (let ix = 0; ix < segsX; ix++) {
+        const sx0 = x0 + ((x1 - x0) * ix) / segsX, sx1 = x0 + ((x1 - x0) * (ix + 1)) / segsX;
+        for (let iy = 0; iy < segsY; iy++) {
+          const sy0 = y0 + ((y1 - y0) * iy) / segsY, sy1 = y0 + ((y1 - y0) * (iy + 1)) / segsY;
+          const a = pjOut(_pa, sx0, sy0, z), b = pjOut(_pb, sx1, sy0, z), c = pjOut(_pc, sx1, sy1, z), d = pjOut(_pd, sx0, sy1, z);
+          if (!a.v && !b.v && !c.v && !d.v) continue;
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath();
         }
       }
     }
+    function strokeLinePath(x0, y0, x1, y1, z, segments) {
+      // same segmentation as V15 drawSegmentedLine, added to the current path
+      let started = false;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const q = pjOut(_pa, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z);
+        if (!q.v) { started = false; continue; }
+        if (!started) { ctx.moveTo(q.x, q.y); started = true; } else ctx.lineTo(q.x, q.y);
+      }
+    }
+    function arcPath(cx, cy, r, a0, a1, z, segments) {
+      let started = false;
+      for (let i = 0; i <= segments; i++) {
+        const a = a0 + (a1 - a0) * i / segments;
+        const q = pjOut(_pa, cx + Math.cos(a) * r, cy + Math.sin(a) * r, z);
+        if (!q.v) { started = false; continue; }
+        if (!started) { ctx.moveTo(q.x, q.y); started = true; } else ctx.lineTo(q.x, q.y);
+      }
+    }
+    function worldLinePath(x0, y0, z0, x1, y1, z1) {
+      const a = pjOut(_pa, x0, y0, z0), b = pjOut(_pb, x1, y1, z1);
+      if (!a.v || !b.v) return;
+      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    }
 
-    function drawFloodlights() {
-      for (const [sx, sy] of [[1, -1], [1, 1], [-1, -1], [-1, 1]]) {
-        const x = sx * (PITCH.halfLen + 470), y = sy * (PITCH.halfWid + 540);
-        const H = 860;
-        const base = worldToIso(x, y, 0), top = worldToIso(x, y, H);
-        if (base.depth < 160) continue;
-        const k = top.scaleFactor;
+    // ---- static precomputed geometry ----
+    const V16_TRACK_OFFS = [42, 84, 126, 168];
+    const V16_MARK_LINES = [];
+    const V16_MARK_ARCS = [];
+    const V16_MARK_SPOTS = [];
+    const V16_FLOODS = [[1, -1], [1, 1], [-1, -1], [-1, 1]].map(function (s) { return { x: s[0] * (PITCH.halfLen + 470), y: s[1] * (PITCH.halfWid + 540), H: 860 }; });
+    (function () {
+      const HL = PITCH.halfLen, HW = PITCH.halfWid;
+      V16_MARK_LINES.push([-HL, -HW, HL, -HW, 0.3, 48], [-HL, HW, HL, HW, 0.3, 48], [-HL, -HW, -HL, HW, 0.3, 32], [HL, -HW, HL, HW, 0.3, 32], [0, -HW, 0, HW, 0.3, 32]);
+      V16_MARK_ARCS.push([0, 0, PITCH.centerCircleRad, 0, Math.PI * 2, 0.3, 64]);
+      V16_MARK_SPOTS.push([0, 0, 9, 0.32]);
+      for (const side of [-1, 1]) {
+        const xOuter = side * HL, xBox = side * (HL - PITCH.boxDepth), xGoalArea = side * (HL - PITCH.goalAreaDepth);
+        V16_MARK_LINES.push(
+          [xOuter, -PITCH.boxHalfWid, xBox, -PITCH.boxHalfWid, 0.3, 16],
+          [xBox, -PITCH.boxHalfWid, xBox, PITCH.boxHalfWid, 0.3, 20],
+          [xBox, PITCH.boxHalfWid, xOuter, PITCH.boxHalfWid, 0.3, 16],
+          [xOuter, -PITCH.goalAreaHalfWid, xGoalArea, -PITCH.goalAreaHalfWid, 0.3, 10],
+          [xGoalArea, -PITCH.goalAreaHalfWid, xGoalArea, PITCH.goalAreaHalfWid, 0.3, 12],
+          [xGoalArea, PITCH.goalAreaHalfWid, xOuter, PITCH.goalAreaHalfWid, 0.3, 10]
+        );
+        const spotX = side * (HL - PITCH.penaltySpot);
+        V16_MARK_SPOTS.push([spotX, 0, 8, 0.32]);
+        const arcTheta = Math.acos(Math.max(-1, Math.min(1, (PITCH.boxDepth - PITCH.penaltySpot) / PITCH.arcRad)));
+        if (side > 0) V16_MARK_ARCS.push([spotX, 0, PITCH.arcRad, Math.PI - arcTheta, Math.PI + arcTheta, 0.3, 24]);
+        else V16_MARK_ARCS.push([spotX, 0, PITCH.arcRad, -arcTheta, arcTheta, 0.3, 24]);
+      }
+      const ca = PITCH.cornerArc;
+      V16_MARK_ARCS.push(
+        [-HL, -HW, ca, 0, Math.PI / 2, 0.3, 8], [HL, -HW, ca, Math.PI / 2, Math.PI, 0.3, 8],
+        [HL, HW, ca, Math.PI, Math.PI * 1.5, 0.3, 8], [-HL, HW, ca, Math.PI * 1.5, Math.PI * 2, 0.3, 8]
+      );
+    })();
+    // scenery grouped by colour (2 colours) so it draws as 2 paths
+    const V16_SCENERY = { light: [], dark: [] };
+    for (const sc of SCENERY) { (sc.color === 'rgba(134,239,172,0.16)' ? V16_SCENERY.light : V16_SCENERY.dark).push(sc); }
+    // stands: fan colour groups per block (static)
+    const V16_STAND_FANS = STAND.map(function (b) {
+      const groups = [];
+      for (let fi = 0; fi < b.fans.length; fi++) {
+        const col = b.fans[fi][3];
+        let g = null;
+        for (let gi = 0; gi < groups.length; gi++) if (groups[gi].color === col) { g = groups[gi]; break; }
+        if (!g) { g = { color: col, idx: [] }; groups.push(g); }
+        g.idx.push(fi);
+      }
+      return groups;
+    });
+    // ad boards (static quads)
+    const V16_ADS = { panels: [], byColor: [[], [], []], colors: [['#0e7490', '#22d3ee'], ['#9f1239', '#fb7185'], ['#1e293b', '#94a3b8']] };
+    (function () {
+      const margin = 150, h = 32;
+      const addRun = function (x0, y0, x1, y1) {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const n = Math.max(1, Math.round(len / 320));
+        for (let i = 0; i < n; i++) {
+          const ax = x0 + (x1 - x0) * i / n, ay = y0 + (y1 - y0) * i / n;
+          const bx = x0 + (x1 - x0) * (i + 1) / n, by = y0 + (y1 - y0) * (i + 1) / n;
+          const rec = {
+            ix: V16_ADS.panels.length,
+            ax: ax, ay: ay, bx: bx, by: by, ci: i % 3,
+            g: []
+          };
+          for (let gi = 0; gi < 3; gi++) {
+            const t0 = 0.16 + gi * 0.24, t1 = t0 + 0.15;
+            rec.g.push([ax + (bx - ax) * t0, ay + (by - ay) * t0, ax + (bx - ax) * t1, ay + (by - ay) * t1]);
+          }
+          V16_ADS.panels.push(rec);
+          V16_ADS.byColor[rec.ci].push(rec);
+        }
+      };
+      const xL = -(PITCH.halfLen + margin), xR = PITCH.halfLen + margin;
+      const yT = -(PITCH.halfWid + margin), yB = PITCH.halfWid + margin;
+      addRun(-xR, yT, xR, yT);
+      addRun(-xR, yB, xR, yB);
+      addRun(xL, -yB, xL, yB);
+      addRun(xR, -yB, xR, yB);
+    })();
+
+    // cached gradients (created once, independent of camera)
+    let _bgGrad = null, _bgGradH = 0;
+    const _floodGrad = (function () {
+      const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 420);
+      g.addColorStop(0, 'rgba(255,250,225,0.72)'); g.addColorStop(0.2, 'rgba(200,220,255,0.22)'); g.addColorStop(1, 'rgba(200,220,255,0)');
+      return g;
+    })();
+    const _poolGrad = (function () {
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 920);
+      g.addColorStop(0, 'rgba(190,220,200,0.08)'); g.addColorStop(1, 'rgba(190,220,200,0)');
+      return g;
+    })();
+
+    // reusable stand sort buffer (no per-frame allocation)
+    const _standVis = [];
+    const _standSlots = [];
+    const _standCmp = function (a, b) { return b.d - a.d; };
+
+    function drawStadiumV16() {
+      const W = _PJ.W, H = _PJ.H;
+      const cheer = gameState.phase === 'goal_celebration';
+      const t = cheer ? performance.now() / 1000 : 0;
+      const crowdDetail = gfxProfile().crowdDetail;
+      let visN = 0;
+      for (let i = 0; i < STAND.length; i++) {
+        const b = STAND[i];
+        const c = pjOut(_pa, b.cx, b.cy, b.cz);
+        if (c.d < 100) continue;
+        if (c.x < -260 || c.x > W + 260 || c.y < -300 || c.y > H + 260) continue;
+        let slot = _standSlots[visN];
+        if (!slot) slot = _standSlots[visN] = { i: 0, d: 0 };
+        slot.i = i; slot.d = c.d;
+        _standVis[visN++] = slot;
+      }
+      _standVis.length = visN;
+      if (visN > 1) _standVis.sort(_standCmp);
+      for (let vi = 0; vi < _standVis.length; vi++) {
+        const bi = _standVis[vi].i;
+        const b = STAND[bi];
+        const pts = b.pts;
+        const q0 = pjOut(_pa, pts[0][0], pts[0][1], pts[0][2]);
+        const q1 = pjOut(_pb, pts[1][0], pts[1][1], pts[1][2]);
+        const q2 = pjOut(_pc, pts[2][0], pts[2][1], pts[2][2]);
+        const q3 = pjOut(_pd, pts[3][0], pts[3][1], pts[3][2]);
+        const q4 = pjOut(_pe, pts[4][0], pts[4][1], pts[4][2]);
+        const q5 = pjOut(_pf, pts[5][0], pts[5][1], pts[5][2]);
+        fastQuad(q3, q2, q4, q5, b.row % 2 ? '#1b2334' : '#222b3f');
+        fastQuad(q0, q1, q2, q3, '#0d1422');
+        // crowd: skip the whole block when its screen bounds are off-screen
+        let minX = q0.x < q1.x ? q0.x : q1.x; if (q2.x < minX) minX = q2.x; if (q3.x < minX) minX = q3.x; if (q4.x < minX) minX = q4.x; if (q5.x < minX) minX = q5.x;
+        let maxX = q0.x > q1.x ? q0.x : q1.x; if (q2.x > maxX) maxX = q2.x; if (q3.x > maxX) maxX = q3.x; if (q4.x > maxX) maxX = q4.x; if (q5.x > maxX) maxX = q5.x;
+        let minY = q0.y < q1.y ? q0.y : q1.y; if (q2.y < minY) minY = q2.y; if (q3.y < minY) minY = q3.y; if (q4.y < minY) minY = q4.y; if (q5.y < minY) minY = q5.y;
+        let maxY = q0.y > q1.y ? q0.y : q1.y; if (q2.y > maxY) maxY = q2.y; if (q3.y > maxY) maxY = q3.y; if (q4.y > maxY) maxY = q4.y; if (q5.y > maxY) maxY = q5.y;
+        if (!(maxX < -80 || minX > W + 80 || maxY < -50 || minY > H + 80)) {
+          const fans = b.fans;
+          // project fans once into scratch arrays
+          let nf = 0;
+          const fx = _fanX, fy = _fanY, fd = _fanD, fi = _fanOK;
+          for (let f = 0; f < fans.length; f++) {
+            if (crowdDetail < 1 && (f & 1)) { fi[f] = 0; continue; }
+            const fan = fans[f];
+            const zz = fan[2] + (cheer ? Math.abs(Math.sin(t * 8 + fan[4])) * 7 : 0);
+            const v = pjOut(_pg, fan[0], fan[1], zz);
+            if (v.d < 90 || v.x < -30 || v.x > W + 30 || v.y < -30 || v.y > H + 30) { fi[f] = 0; continue; }
+            const dd = 15 * v.s;
+            fx[f] = v.x; fy[f] = v.y; fd[f] = dd; fi[f] = 1; nf++;
+          }
+          if (nf) {
+            const groups = V16_STAND_FANS[bi];
+            for (let gi = 0; gi < groups.length; gi++) {
+              const grp = groups[gi];
+              ctx.beginPath();
+              let any = false;
+              for (let k = 0; k < grp.idx.length; k++) {
+                const f = grp.idx[k]; if (!fi[f]) continue;
+                const dd = fd[f];
+                ctx.rect(fx[f] - dd * 0.5, fy[f] - dd, dd, dd * 1.15); any = true;
+              }
+              if (any) { ctx.fillStyle = grp.color; ctx.fill(); }
+            }
+            ctx.beginPath();
+            let anyH = false;
+            for (let f = 0; f < fans.length; f++) {
+              if (!fi[f]) continue;
+              const dd = fd[f];
+              ctx.rect(fx[f] - dd * 0.28, fy[f] - dd * 1.55, dd * 0.56, dd * 0.56); anyH = true;
+            }
+            if (anyH) { ctx.fillStyle = '#c99a75'; ctx.fill(); }
+            if (crowdDetail >= 1) {
+              ctx.beginPath();
+              let anyS = false;
+              for (let f = 0; f < fans.length; f++) {
+                if (!fi[f]) continue;
+                const dd = fd[f];
+                ctx.rect(fx[f] - dd * 0.5, fy[f] - dd * 0.15, dd, dd * 0.3); anyS = true;
+              }
+              if (anyS) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill(); }
+            }
+          }
+        }
+        if (b.top) {
+          const a = pjOut(_pg, pts[4][0], pts[4][1], pts[4][2] + 28);
+          const c = pjOut(_ph, pts[5][0], pts[5][1], pts[5][2] + 28);
+          fastQuad(q5, q4, a, c, '#080d18', '#2b3a52', 1);
+          const c0 = pjOut(_pg, pts[5][0], pts[5][1], pts[5][2] + 6);
+          const a0 = pjOut(_ph, pts[4][0], pts[4][1], pts[4][2] + 6);
+          const a1 = pjOut(_pi, pts[4][0], pts[4][1], pts[4][2] + 12);
+          const c1 = pjOut(_pj2, pts[5][0], pts[5][1], pts[5][2] + 12);
+          fastQuad(c0, a0, a1, c1, 'rgba(56,189,248,0.35)');
+        }
+      }
+      _standVis.length = 0;
+    }
+    const _fanX = new Float32Array(8), _fanY = new Float32Array(8), _fanD = new Float32Array(8), _fanOK = new Uint8Array(8);
+
+    function drawFloodlightsV16() {
+      for (let f = 0; f < V16_FLOODS.length; f++) {
+        const fl = V16_FLOODS[f];
+        const base = pjOut(_pa, fl.x, fl.y, 0);
+        if (base.d < 160) continue;
+        const top = pjOut(_pb, fl.x, fl.y, fl.H);
+        const k = top.s;
         ctx.strokeStyle = '#475569'; ctx.lineWidth = Math.max(2, 13 * k);
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
         ctx.strokeStyle = 'rgba(148,163,184,0.55)'; ctx.lineWidth = Math.max(1, 5 * k);
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
         const steps = 5;
         for (let i = 0; i < steps; i++) {
-          const a = worldToIso(x, y, H * (i + 0.08) / steps), b = worldToIso(x, y, H * (i + 0.92) / steps);
+          const a = pjOut(_pc, fl.x, fl.y, fl.H * (i + 0.08) / steps), b = pjOut(_pd, fl.x, fl.y, fl.H * (i + 0.92) / steps);
           const dx = (i % 2 ? 1 : -1) * 8 * k, dy = 6 * k;
           ctx.strokeStyle = 'rgba(71,85,105,0.55)'; ctx.lineWidth = Math.max(1, 2 * k);
           ctx.beginPath(); ctx.moveTo(a.x - dx, a.y + dy); ctx.lineTo(b.x + dx, b.y - dy); ctx.moveTo(a.x + dx, a.y + dy); ctx.lineTo(b.x - dx, b.y - dy); ctx.stroke();
@@ -3310,324 +3689,263 @@
         ctx.fillStyle = '#0f172a'; ctx.fillRect(top.x - hw, top.y - hh, hw * 2, hh * 2);
         ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1, 3 * k); ctx.strokeRect(top.x - hw, top.y - hh, hw * 2, hh * 2);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        const g = ctx.createRadialGradient(top.x, top.y, 1, top.x, top.y, 420 * k);
-        g.addColorStop(0, 'rgba(255,250,225,0.72)'); g.addColorStop(0.2, 'rgba(200,220,255,0.22)'); g.addColorStop(1, 'rgba(200,220,255,0)');
-        ctx.fillStyle = g; ctx.fillRect(top.x - 420 * k, top.y - 420 * k, 840 * k, 840 * k);
+        ctx.translate(top.x, top.y); ctx.scale(k, k);
+        ctx.fillStyle = _floodGrad; ctx.fillRect(-420, -420, 840, 840);
         ctx.fillStyle = '#fffbea';
+        ctx.beginPath();
         for (let i = 0; i < 12; i++) {
-          const lx = top.x + (-66 + (i % 6) * 23) * k, ly = top.y + (-18 + (i > 5 ? 1 : 0) * 20) * k;
-          ctx.fillRect(lx, ly, 15 * k, 11 * k);
+          const lx = -66 + (i % 6) * 23, ly = -18 + (i > 5 ? 1 : 0) * 20;
+          ctx.rect(lx, ly, 15, 11);
         }
+        ctx.fill();
         ctx.restore();
       }
     }
 
-    function drawLightPools() {
+    function drawLightPoolsV16() {
+      const HL = PITCH.halfLen, HW = PITCH.halfWid;
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (const [x, y] of [[-PITCH.halfLen * 0.5, -PITCH.halfWid * 0.5], [-PITCH.halfLen * 0.5, PITCH.halfWid * 0.5], [PITCH.halfLen * 0.5, -PITCH.halfWid * 0.5], [PITCH.halfLen * 0.5, PITCH.halfWid * 0.5]]) {
-        const c = worldToIso(x, y, 0);
-        if (c.depth < 90) continue;
-        const rad = 920 * c.scaleFactor;
-        ctx.save(); ctx.translate(c.x, c.y); ctx.scale(1, 0.5);
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rad);
-        g.addColorStop(0, 'rgba(190,220,200,0.08)'); g.addColorStop(1, 'rgba(190,220,200,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rad, 0, 7); ctx.fill(); ctx.restore();
+      for (let i = 0; i < 4; i++) {
+        const wx = (i === 0 || i === 1 ? -1 : 1) * HL * 0.5;
+        const wy = (i === 0 || i === 2) ? -HW * 0.5 : HW * 0.5;
+        const c = pjOut(_pa, wx, wy, 0);
+        if (c.d < 90) continue;
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.scale(c.s, 0.5 * c.s);
+        ctx.fillStyle = _poolGrad;
+        ctx.beginPath(); ctx.arc(0, 0, 920, 0, 7); ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
 
-    function drawTrack() {
+    function drawTrackV16() {
       const m = 205;
-      drawSubdividedPitchQuad(-PITCH.halfLen - m, PITCH.halfLen + m, -PITCH.halfWid - m, PITCH.halfWid + m, -3, '#19243a', null, 0, 20, 12);
+      const HL = PITCH.halfLen, HW = PITCH.halfWid;
+      // track deck (V15: single fill colour subdivided 20x12; batched into one path, same cells)
+      ctx.beginPath();
+      subQuadPath(-HL - m, HL + m, -HW - m, HW + m, -3, 20, 12);
+      ctx.fillStyle = '#19243a'; ctx.fill();
       ctx.save();
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.26)'; ctx.lineWidth = 1.4;
-      for (const off of [42, 84, 126, 168]) {
-        const L = PITCH.halfLen + off, W = PITCH.halfWid + off;
-        drawSegmentedLine(-L, -W, L, -W, -2, 28);
-        drawSegmentedLine(-L, W, L, W, -2, 28);
-        drawSegmentedLine(-L, -W, -L, W, -2, 18);
-        drawSegmentedLine(L, -W, L, W, -2, 18);
+      ctx.beginPath();
+      for (let oi = 0; oi < V16_TRACK_OFFS.length; oi++) {
+        const off = V16_TRACK_OFFS[oi];
+        const L = HL + off, Wd = HW + off;
+        strokeLinePath(-L, -Wd, L, -Wd, -2, 28);
+        strokeLinePath(-L, Wd, L, Wd, -2, 28);
+        strokeLinePath(-L, -Wd, -L, Wd, -2, 18);
+        strokeLinePath(L, -Wd, L, Wd, -2, 18);
       }
+      ctx.stroke();
       ctx.restore();
     }
 
-    function drawArc(cx, cy, r, a0, a1, z = 0.3, segments = 24) {
-      ctx.beginPath();
-      let started = false;
-      for (let i = 0; i <= segments; i++) {
-        const a = a0 + (a1 - a0) * i / segments;
-        const pt = worldToIso(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z);
-        if (!pt.visible) {
-          started = false;
-          continue;
+    function drawAdBoardsV16() {
+      const W = _PJ.W;
+      const ads = V16_ADS;
+      const panels = ads.panels;
+      // pass 1: panel faces, batched per colour; also sets rec._vis for the next passes
+      const vis = _adVis;
+      for (let ci = 0; ci < 3; ci++) {
+        const list = ads.byColor[ci];
+        const col = ads.colors[ci];
+        let any = false;
+        ctx.beginPath();
+        for (let i = 0; i < list.length; i++) {
+          const rec = list[i];
+          const p0 = pjOut(_pa, rec.ax, rec.ay, 0), p1 = pjOut(_pb, rec.bx, rec.by, 0), p2 = pjOut(_pc, rec.bx, rec.by, 32), p3 = pjOut(_pd, rec.ax, rec.ay, 32);
+          if (!p0.v || !p1.v || !p2.v || !p3.v || Math.max(p0.x, p1.x) < -80 || Math.min(p0.x, p1.x) > W + 80) { vis[rec.ix] = 0; continue; }
+          vis[rec.ix] = 1;
+          ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.closePath();
+          any = true;
         }
-        if (!started) {
-          ctx.moveTo(pt.x, pt.y);
-          started = true;
-        } else {
-          ctx.lineTo(pt.x, pt.y);
+        if (any) {
+          ctx.fillStyle = col[0]; ctx.fill();
+          ctx.strokeStyle = col[1]; ctx.lineWidth = 1.5; ctx.stroke();
         }
       }
-      ctx.stroke();
-    }
-
-    function drawGroundSpot(x, y, r = 8, z = 0.32) {
-      const p = worldToIso(x, y, z);
-      if (!p.visible) return;
+      // pass 2: board tops
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y, Math.max(1.4, r * p.scaleFactor), Math.max(1, r * p.scaleFactor * 0.5), 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    function drawAdBoards() {
-      const margin = 150, h = 32;
-      const colors = [['#0e7490', '#22d3ee'], ['#9f1239', '#fb7185'], ['#1e293b', '#94a3b8']];
-      const drawRun = (x0, y0, x1, y1) => {
-        const len = Math.hypot(x1 - x0, y1 - y0);
-        const n = Math.max(1, Math.round(len / 320));
-        for (let i = 0; i < n; i++) {
-          const ax = x0 + (x1 - x0) * i / n, ay = y0 + (y1 - y0) * i / n;
-          const bx = x0 + (x1 - x0) * (i + 1) / n, by = y0 + (y1 - y0) * (i + 1) / n;
-          const p0 = worldToIso(ax, ay, 0), p1 = worldToIso(bx, by, 0), p2 = worldToIso(bx, by, h), p3 = worldToIso(ax, ay, h);
-          if (!p0.visible || !p1.visible || !p2.visible || !p3.visible) continue;
-          if (Math.max(p0.x, p1.x) < -80 || Math.min(p0.x, p1.x) > viewState.width + 80) continue;
-          const c = colors[i % colors.length];
-          drawQuad(p0, p1, p2, p3, c[0], c[1], 1.5);
-          const p0t = worldToIso(ax, ay, h + 4), p1t = worldToIso(bx, by, h + 4);
-          drawQuad(p3, p2, p1t, p0t, '#0b1220');
-          for (let g = 0; g < 3; g++) {
-            const t0 = 0.16 + g * 0.24, t1 = t0 + 0.15;
-            const gx0 = ax + (bx - ax) * t0, gy0 = ay + (by - ay) * t0;
-            const gx1 = ax + (bx - ax) * t1, gy1 = ay + (by - ay) * t1;
-            drawQuad(worldToIso(gx0, gy0, 11), worldToIso(gx1, gy1, 11), worldToIso(gx1, gy1, 21), worldToIso(gx0, gy0, 21), 'rgba(255,255,255,0.6)');
-          }
+      let anyT = false;
+      for (let i = 0; i < panels.length; i++) {
+        if (!vis[i]) continue;
+        const rec = panels[i];
+        const p3 = pjOut(_pa, rec.ax, rec.ay, 32), p2 = pjOut(_pb, rec.bx, rec.by, 32), p1t = pjOut(_pc, rec.bx, rec.by, 36), p0t = pjOut(_pd, rec.ax, rec.ay, 36);
+        quadPath(p3, p2, p1t, p0t); anyT = true;
+      }
+      if (anyT) { ctx.fillStyle = '#0b1220'; ctx.fill(); }
+      // pass 3: LED glyph rectangles
+      ctx.beginPath();
+      let anyG = false;
+      for (let i = 0; i < panels.length; i++) {
+        if (!vis[i]) continue;
+        const rec = panels[i];
+        for (let gi = 0; gi < 3; gi++) {
+          const g = rec.g[gi];
+          const g0 = pjOut(_pa, g[0], g[1], 11), g1 = pjOut(_pb, g[2], g[3], 11), g2 = pjOut(_pc, g[2], g[3], 21), g3 = pjOut(_pd, g[0], g[1], 21);
+          quadPath(g0, g1, g2, g3);
         }
-      };
-      const xL = -(PITCH.halfLen + margin), xR = PITCH.halfLen + margin;
-      const yT = -(PITCH.halfWid + margin), yB = PITCH.halfWid + margin;
-      drawRun(-xR, yT, xR, yT);
-      drawRun(-xR, yB, xR, yB);
-      drawRun(xL, -yB, xL, yB);
-      drawRun(xR, -yB, xR, yB);
+        anyG = true;
+      }
+      if (anyG) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill(); }
+    }
+    const _adVis = new Uint8Array(512);
+
+    // precomputed goal frame line lists (per side)
+    function buildGoalFrameData(sideSign) {
+      const xGoal = sideSign * PITCH.halfLen;
+      const xBack = sideSign * (PITCH.halfLen + PITCH.goalDepth);
+      const yTop = -PITCH.goalHalfWid, yBot = PITCH.goalHalfWid, zH = PITCH.goalHeight;
+      const net = [], back = [], posts = [];
+      for (let i = 1; i < 12; i++) { const y = yTop + (yBot - yTop) * i / 12; net.push(xBack, y, 0, xBack, y, zH); }
+      for (let j = 1; j < 5; j++) { const z = zH * j / 5; net.push(xBack, yTop, z, xBack, yBot, z); }
+      for (const yy of [yTop, yBot]) {
+        for (let i = 1; i <= 4; i++) { const xx = xGoal + (xBack - xGoal) * i / 5; net.push(xx, yy, 0, xx, yy, zH); }
+        for (let j = 1; j < 5; j++) { const z = zH * j / 5; net.push(xGoal, yy, z, xBack, yy, z); }
+      }
+      for (let i = 1; i <= 4; i++) { const xx = xGoal + (xBack - xGoal) * i / 5; net.push(xx, yTop, zH, xx, yBot, zH); }
+      back.push(xBack, yTop, 0, xBack, yTop, zH, xBack, yBot, 0, xBack, yBot, zH, xBack, yTop, zH, xBack, yBot, zH, xGoal, yTop, 0, xBack, yTop, 0, xGoal, yBot, 0, xBack, yBot, 0);
+      posts.push(xGoal, yTop, 0, xGoal, yTop, zH, xGoal, yBot, 0, xGoal, yBot, zH, xGoal, yTop, zH, xGoal, yBot, zH);
+      return { net: new Float32Array(net), back: new Float32Array(back), posts: new Float32Array(posts) };
+    }
+    const V16_GOAL_FRAMES = { '1': buildGoalFrameData(1), '-1': buildGoalFrameData(-1) };
+
+    function drawGoalFrameV16(sideSign) {
+      const xGoal = sideSign * PITCH.halfLen;
+      const xBack = sideSign * (PITCH.halfLen + PITCH.goalDepth);
+      const yTop = -PITCH.goalHalfWid, yBot = PITCH.goalHalfWid, zH = PITCH.goalHeight;
+
+      // netting faces (same three quads as V15)
+      fastQuad(pjOut(_pa, xGoal, yTop, zH), pjOut(_pb, xGoal, yBot, zH), pjOut(_pc, xBack, yBot, zH), pjOut(_pd, xBack, yTop, zH), 'rgba(226, 232, 240, 0.12)', 'rgba(248, 250, 252, 0.32)', 1.2);
+      fastQuad(pjOut(_pa, xGoal, yTop, zH), pjOut(_pb, xBack, yTop, zH), pjOut(_pc, xBack, yTop, 0), pjOut(_pd, xGoal, yTop, 0), 'rgba(226, 232, 240, 0.10)', 'rgba(248, 250, 252, 0.32)', 1.2);
+      fastQuad(pjOut(_pa, xGoal, yBot, zH), pjOut(_pb, xBack, yBot, zH), pjOut(_pc, xBack, yBot, 0), pjOut(_pd, xGoal, yBot, 0), 'rgba(226, 232, 240, 0.10)', 'rgba(248, 250, 252, 0.32)', 1.2);
+
+      const gf = V16_GOAL_FRAMES[sideSign > 0 ? '1' : '-1'];
+      // net mesh
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.20)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      const net = gf.net;
+      for (let i = 0; i < net.length; i += 6) worldLinePath(net[i], net[i + 1], net[i + 2], net[i + 3], net[i + 4], net[i + 5]);
+      ctx.stroke();
+      // back frame
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < gf.back.length; i += 6) worldLinePath(gf.back[i], gf.back[i + 1], gf.back[i + 2], gf.back[i + 3], gf.back[i + 4], gf.back[i + 5]);
+      ctx.stroke();
+      // posts & crossbar
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      for (let i = 0; i < gf.posts.length; i += 6) worldLinePath(gf.posts[i], gf.posts[i + 1], gf.posts[i + 2], gf.posts[i + 3], gf.posts[i + 4], gf.posts[i + 5]);
+      ctx.stroke();
+      ctx.restore();
     }
 
     function drawArena() {
-      // Deep atmospheric backdrop
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, viewState.height);
-      bgGrad.addColorStop(0, '#050914');
-      bgGrad.addColorStop(0.55, '#0b1426');
-      bgGrad.addColorStop(1, '#070c17');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, viewState.width, viewState.height);
+      const W = _PJ.W, H = _PJ.H;
+      const HL = PITCH.halfLen, HW = PITCH.halfWid;
+      // Deep atmospheric backdrop (gradient cached per height)
+      if (!_bgGrad || _bgGradH !== H) {
+        _bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        _bgGrad.addColorStop(0, '#050914');
+        _bgGrad.addColorStop(0.55, '#0b1426');
+        _bgGrad.addColorStop(1, '#070c17');
+        _bgGradH = H;
+      }
+      ctx.fillStyle = _bgGrad;
+      ctx.fillRect(0, 0, W, H);
 
-      // Outer stadium deck under the stands
-      drawSubdividedPitchQuad(
-        -PITCH.halfLen - 560,
-        PITCH.halfLen + 560,
-        -PITCH.halfWid - 560,
-        PITCH.halfWid + 560,
-        -6,
-        '#0c1322',
-        '#182235',
-        1.5,
-        20,
-        14
-      );
+      // Outer stadium deck (V15: 20x14 cells, fill '#0c1322' + stroke '#182235' lw 1.5; batched path, same cells)
+      ctx.beginPath();
+      subQuadPath(-HL - 560, HL + 560, -HW - 560, HW + 560, -6, 20, 14);
+      ctx.fillStyle = '#0c1322'; ctx.fill();
+      ctx.strokeStyle = '#182235'; ctx.lineWidth = 1.5; ctx.stroke();
 
-      drawTrack();
-      drawStadium();
-      drawFloodlights();
+      drawTrackV16();
+      drawStadiumV16();
+      drawFloodlightsV16();
 
-      // Turf pitch base (subdivided)
-      drawSubdividedPitchQuad(
-        -PITCH.halfLen,
-        PITCH.halfLen,
-        -PITCH.halfWid,
-        PITCH.halfWid,
-        0,
-        '#14532d',
-        null,
-        0,
-        16,
-        12
-      );
+      // Turf pitch base (V15: 16x12 cells; batched path, same cells)
+      ctx.beginPath();
+      subQuadPath(-HL, HL, -HW, HW, 0, 16, 12);
+      ctx.fillStyle = '#14532d'; ctx.fill();
 
-      // Mowed turf stripes along X
+      // Mowed turf stripes along X (V15: 2x12 cells per stripe; batched into one path)
       const stripeCount = 12;
-      const stripeW = (PITCH.halfLen * 2) / stripeCount;
+      const stripeW = (HL * 2) / stripeCount;
+      ctx.beginPath();
+      let anyStripe = false;
       for (let i = 0; i < stripeCount; i++) {
         if (i % 2 === 0) continue;
-        const x0 = -PITCH.halfLen + i * stripeW;
-        const x1 = x0 + stripeW;
-        drawSubdividedPitchQuad(
-          x0,
-          x1,
-          -PITCH.halfWid,
-          PITCH.halfWid,
-          0.15,
-          'rgba(22, 101, 52, 0.42)',
-          null,
-          0,
-          2,
-          12
-        );
+        const x0 = -HL + i * stripeW;
+        subQuadPath(x0, x0 + stripeW, -HW, HW, 0.15, 2, 12);
+        anyStripe = true;
+      }
+      if (anyStripe) { ctx.fillStyle = 'rgba(22, 101, 52, 0.42)'; ctx.fill(); }
+
+      // Scenery tufts: batched per colour (2 fills instead of ~1500 fillRects)
+      for (const key in V16_SCENERY) {
+        const list = V16_SCENERY[key];
+        if (!list.length) continue;
+        ctx.beginPath();
+        let any = false;
+        for (let i = 0; i < list.length; i++) {
+          const c = list[i];
+          const q = pjOut(_pa, c.x, c.y, c.z);
+          if (!q.v || q.d < 60 || q.x < 0 || q.x > W || q.y < 0 || q.y > H) continue;
+          const d = Math.max(1, c.size * q.s);
+          ctx.rect(q.x, q.y, d, d * c.tall);
+          any = true;
+        }
+        if (any) { ctx.fillStyle = list[0].color; ctx.fill(); }
       }
 
-      for (const c of SCENERY) {
-        const q = worldToIso(c.x, c.y, c.z);
-        if (!q.visible || q.depth < 60 || q.x < 0 || q.x > viewState.width || q.y < 0 || q.y > viewState.height) continue;
-        const d = Math.max(1, c.size * q.scaleFactor);
-        ctx.fillStyle = c.color; ctx.fillRect(q.x, q.y, d, d * c.tall);
-      }
-
-      drawLightPools();
+      drawLightPoolsV16();
 
       // Twin knee-slide marks on turf
-      for (const mark of slideMarks) {
-        const mIso = worldToIso(mark.x, mark.y, 0.35);
-        if (!mIso.visible) continue;
+      for (let i = 0; i < slideMarks.length; i++) {
+        const mark = slideMarks[i];
+        const mIso = pjOut(_pa, mark.x, mark.y, 0.35);
+        if (!mIso.v) continue;
         const alpha = Math.max(0, Math.min(0.65, (mark.life / mark.maxLife) * 0.65));
-        ctx.fillStyle = `rgba(15, 23, 42, ${alpha})`;
+        ctx.fillStyle = 'rgba(15, 23, 42, ' + alpha + ')';
         ctx.beginPath();
-        ctx.ellipse(mIso.x, mIso.y, Math.max(2.5, 4.2 * mIso.scaleFactor), Math.max(1.5, 2.2 * mIso.scaleFactor), 0, 0, Math.PI * 2);
+        ctx.ellipse(mIso.x, mIso.y, Math.max(2.5, 4.2 * mIso.s), Math.max(1.5, 2.2 * mIso.s), 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Crisp pitch markings
+      // Crisp pitch markings (all lines + arcs in one stroke path, spots in one fill path)
       ctx.save();
       ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
       ctx.lineWidth = 2.2;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-
-      // Touchlines & goal lines
-      drawSegmentedLine(-PITCH.halfLen, -PITCH.halfWid, PITCH.halfLen, -PITCH.halfWid, 0.3, 48);
-      drawSegmentedLine(-PITCH.halfLen, PITCH.halfWid, PITCH.halfLen, PITCH.halfWid, 0.3, 48);
-      drawSegmentedLine(-PITCH.halfLen, -PITCH.halfWid, -PITCH.halfLen, PITCH.halfWid, 0.3, 32);
-      drawSegmentedLine(PITCH.halfLen, -PITCH.halfWid, PITCH.halfLen, PITCH.halfWid, 0.3, 32);
-
-      // Halfway line
-      drawSegmentedLine(0, -PITCH.halfWid, 0, PITCH.halfWid, 0.3, 32);
-
-      // Centre circle + centre spot
-      drawArc(0, 0, PITCH.centerCircleRad, 0, Math.PI * 2, 0.3, 64);
-      ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
-      drawGroundSpot(0, 0, 9);
-
-      // Penalty areas, goal areas, penalty spots and arcs
-      for (const side of [-1, 1]) {
-        const xOuter = side * PITCH.halfLen;
-        const xBox = side * (PITCH.halfLen - PITCH.boxDepth);
-        const xGoalArea = side * (PITCH.halfLen - PITCH.goalAreaDepth);
-
-        drawSegmentedLine(xOuter, -PITCH.boxHalfWid, xBox, -PITCH.boxHalfWid, 0.3, 16);
-        drawSegmentedLine(xBox, -PITCH.boxHalfWid, xBox, PITCH.boxHalfWid, 0.3, 20);
-        drawSegmentedLine(xBox, PITCH.boxHalfWid, xOuter, PITCH.boxHalfWid, 0.3, 16);
-
-        drawSegmentedLine(xOuter, -PITCH.goalAreaHalfWid, xGoalArea, -PITCH.goalAreaHalfWid, 0.3, 10);
-        drawSegmentedLine(xGoalArea, -PITCH.goalAreaHalfWid, xGoalArea, PITCH.goalAreaHalfWid, 0.3, 12);
-        drawSegmentedLine(xGoalArea, PITCH.goalAreaHalfWid, xOuter, PITCH.goalAreaHalfWid, 0.3, 10);
-
-        const spotX = side * (PITCH.halfLen - PITCH.penaltySpot);
-        drawGroundSpot(spotX, 0, 8);
-        const arcTheta = Math.acos(Math.max(-1, Math.min(1, (PITCH.boxDepth - PITCH.penaltySpot) / PITCH.arcRad)));
-        if (side > 0) drawArc(spotX, 0, PITCH.arcRad, Math.PI - arcTheta, Math.PI + arcTheta, 0.3, 24);
-        else drawArc(spotX, 0, PITCH.arcRad, -arcTheta, arcTheta, 0.3, 24);
+      ctx.beginPath();
+      for (let i = 0; i < V16_MARK_LINES.length; i++) {
+        const l = V16_MARK_LINES[i];
+        strokeLinePath(l[0], l[1], l[2], l[3], l[4], l[5]);
       }
-
-      // Corner arcs
-      const ca = PITCH.cornerArc;
-      drawArc(-PITCH.halfLen, -PITCH.halfWid, ca, 0, Math.PI / 2, 0.3, 8);
-      drawArc(PITCH.halfLen, -PITCH.halfWid, ca, Math.PI / 2, Math.PI, 0.3, 8);
-      drawArc(PITCH.halfLen, PITCH.halfWid, ca, Math.PI, Math.PI * 1.5, 0.3, 8);
-      drawArc(-PITCH.halfLen, PITCH.halfWid, ca, Math.PI * 1.5, Math.PI * 2, 0.3, 8);
+      for (let i = 0; i < V16_MARK_ARCS.length; i++) {
+        const a = V16_MARK_ARCS[i];
+        arcPath(a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+      ctx.beginPath();
+      for (let i = 0; i < V16_MARK_SPOTS.length; i++) {
+        const sp = V16_MARK_SPOTS[i];
+        const q = pjOut(_pa, sp[0], sp[1], sp[3]);
+        if (!q.v) continue;
+        ctx.ellipse(q.x, q.y, Math.max(1.4, sp[2] * q.s), Math.max(1, sp[2] * q.s * 0.5), 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
       ctx.restore();
 
       // LED advertising boards around the pitch and the far goal
-      drawAdBoards();
-      drawGoalFrame(1);
-    }
-
-    function drawGoalFrame(sideSign) {
-      const xGoal = sideSign * PITCH.halfLen;
-      const xBack = sideSign * (PITCH.halfLen + PITCH.goalDepth);
-      const yTop = -PITCH.goalHalfWid;
-      const yBot = PITCH.goalHalfWid;
-      const zH = PITCH.goalHeight;
-
-      const fBL = worldToIso(xGoal, yTop, 0);
-      const fBR = worldToIso(xGoal, yBot, 0);
-      const fTR = worldToIso(xGoal, yBot, zH);
-      const fTL = worldToIso(xGoal, yTop, zH);
-
-      const bBL = worldToIso(xBack, yTop, 0);
-      const bBR = worldToIso(xBack, yBot, 0);
-      const bTR = worldToIso(xBack, yBot, zH);
-      const bTL = worldToIso(xBack, yTop, zH);
-
-      // Netting faces
-      drawQuad(fTL, fTR, bTR, bTL, 'rgba(226, 232, 240, 0.12)', 'rgba(248, 250, 252, 0.32)', 1.2);
-      drawQuad(fTL, bTL, bBL, fBL, 'rgba(226, 232, 240, 0.10)', 'rgba(248, 250, 252, 0.32)', 1.2);
-      drawQuad(fTR, bTR, bBR, fBR, 'rgba(226, 232, 240, 0.10)', 'rgba(248, 250, 252, 0.32)', 1.2);
-
-      // Net mesh lines
-      ctx.save();
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.20)';
-      ctx.lineWidth = 1;
-      for (let i = 1; i < 12; i++) {
-        const y = yTop + (yBot - yTop) * i / 12;
-        drawWorldLine3D(xBack, y, 0, xBack, y, zH);
-      }
-      for (let j = 1; j < 5; j++) {
-        const z = zH * j / 5;
-        drawWorldLine3D(xBack, yTop, z, xBack, yBot, z);
-      }
-      for (const yy of [yTop, yBot]) {
-        for (let i = 1; i <= 4; i++) {
-          const xx = xGoal + (xBack - xGoal) * i / 5;
-          drawWorldLine3D(xx, yy, 0, xx, yy, zH);
-        }
-        for (let j = 1; j < 5; j++) {
-          const z = zH * j / 5;
-          drawWorldLine3D(xGoal, yy, z, xBack, yy, z);
-        }
-      }
-      for (let i = 1; i <= 4; i++) {
-        const xx = xGoal + (xBack - xGoal) * i / 5;
-        drawWorldLine3D(xx, yTop, zH, xx, yBot, zH);
-      }
-      ctx.restore();
-
-      // Back frame (thinner)
-      ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
-      ctx.lineWidth = 2;
-      drawWorldLine3D(xBack, yTop, 0, xBack, yTop, zH);
-      drawWorldLine3D(xBack, yBot, 0, xBack, yBot, zH);
-      drawWorldLine3D(xBack, yTop, zH, xBack, yBot, zH);
-      drawWorldLine3D(xGoal, yTop, 0, xBack, yTop, 0);
-      drawWorldLine3D(xGoal, yBot, 0, xBack, yBot, 0);
-
-      // Goalposts & crossbar
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4.2;
-      if (fBL.visible && fTL.visible) {
-        ctx.beginPath();
-        ctx.moveTo(fBL.x, fBL.y);
-        ctx.lineTo(fTL.x, fTL.y);
-        ctx.stroke();
-      }
-      if (fBR.visible && fTR.visible) {
-        ctx.beginPath();
-        ctx.moveTo(fBR.x, fBR.y);
-        ctx.lineTo(fTR.x, fTR.y);
-        ctx.stroke();
-      }
-      if (fTL.visible && fTR.visible) {
-        ctx.beginPath();
-        ctx.moveTo(fTL.x, fTL.y);
-        ctx.lineTo(fTR.x, fTR.y);
-        ctx.stroke();
-      }
+      drawAdBoardsV16();
+      drawGoalFrameV16(1);
     }
 
     function drawPlayer(p) {
@@ -4430,65 +4748,83 @@
 
     }
 
+    // V16: the static radar frame is pre-rendered once, then blitted; only the moving dots are drawn per frame
+    let _radarBase = null;
+    function _buildRadarBase(w, h) {
+      const cv = document.createElement('canvas');
+      const sc = 2;
+      cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+      const g = cv.getContext('2d');
+      g.setTransform(sc, 0, 0, sc, 0, 0);
+      g.fillStyle = 'rgba(9,15,28,0.78)'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; g.strokeRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,0.24)';
+      g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+      const sx = (w / 2) / PITCH.halfLen, sy = (h / 2) / PITCH.halfWid;
+      g.beginPath();
+      g.ellipse(w / 2, h / 2, PITCH.centerCircleRad * sx, PITCH.centerCircleRad * sy, 0, 0, Math.PI * 2);
+      g.stroke();
+      for (const side of [-1, 1]) {
+        const boxX = w / 2 + side * (PITCH.halfLen - PITCH.boxDepth) * sx;
+        const gx = w / 2 + side * (PITCH.halfLen - PITCH.goalAreaDepth) * sx;
+        const edge = side < 0 ? 0 : w;
+        g.strokeRect(Math.min(boxX, edge), h / 2 - PITCH.boxHalfWid * sy, Math.abs(edge - boxX), PITCH.boxHalfWid * 2 * sy);
+        g.strokeRect(Math.min(gx, edge), h / 2 - PITCH.goalAreaHalfWid * sy, Math.abs(edge - gx), PITCH.goalAreaHalfWid * 2 * sy);
+        g.fillStyle = 'rgba(148,163,184,0.35)';
+        const goalX = side < 0 ? -4 : w;
+        g.fillRect(goalX, h / 2 - PITCH.goalHalfWid * sy, 4, PITCH.goalHalfWid * 2 * sy);
+      }
+      return cv;
+    }
     function drawRadar(g = ctx) {
       if (viewState.width < 640) return;
       const w = 166, h = w * PITCH.halfWid / PITCH.halfLen;
       const x = viewState.width - w - 14, y = viewState.height - h - 64;
-      const mx = (wx) => x + (wx / PITCH.halfLen + 1) * w / 2;
-      const my = (wy) => y + (wy / PITCH.halfWid + 1) * h / 2;
-      const sx = (w / 2) / PITCH.halfLen, sy = (h / 2) / PITCH.halfWid;
-      g.fillStyle = 'rgba(9,15,28,0.78)'; g.fillRect(x, y, w, h);
-      g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; g.strokeRect(x, y, w, h);
-      g.strokeStyle = 'rgba(255,255,255,0.24)';
-      g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); g.stroke();
-      g.beginPath();
-      g.ellipse(x + w / 2, y + h / 2, PITCH.centerCircleRad * sx, PITCH.centerCircleRad * sy, 0, 0, Math.PI * 2);
-      g.stroke();
-      for (const side of [-1, 1]) {
-        const xo = my(0);
-        const boxX = mx(side * (PITCH.halfLen - PITCH.boxDepth));
-        const gx = mx(side * (PITCH.halfLen - PITCH.goalAreaDepth));
-        const edge = side < 0 ? x : x + w;
-        g.strokeRect(Math.min(boxX, edge), y + h / 2 - PITCH.boxHalfWid * sy, Math.abs(edge - boxX), PITCH.boxHalfWid * 2 * sy);
-        g.strokeRect(Math.min(gx, edge), y + h / 2 - PITCH.goalAreaHalfWid * sy, Math.abs(edge - gx), PITCH.goalAreaHalfWid * 2 * sy);
-        g.fillStyle = 'rgba(148,163,184,0.35)';
-        const goalX = side < 0 ? x - 4 : x + w;
-        g.fillRect(goalX, y + h / 2 - PITCH.goalHalfWid * sy, 4, PITCH.goalHalfWid * 2 * sy);
-      }
-      const dot = (o, color, rad) => {
-        g.fillStyle = color; g.beginPath();
-        g.arc(mx(o.x), my(o.y), rad, 0, 7); g.fill();
-      };
-      for (const p of players) {
+      if (!_radarBase) _radarBase = _buildRadarBase(w, h);
+      g.drawImage(_radarBase, x, y, w, h);
+      const kx = (w / 2) / PITCH.halfLen, ky = (h / 2) / PITCH.halfWid;
+      const ox = x + w / 2, oy = y + h / 2;
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
         const crew = CREW_COLORS[p.team === 'home' ? gameState.homeColorIdx : gameState.awayColorIdx];
+        const px = ox + p.x * kx, py = oy + p.y * ky;
         if (p === controlledPlayer) {
-          dot(p, '#ffffff', 5.3);
-          dot(p, crew.primary, 4.0);
+          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 5.3, 0, 7); g.fill();
+          g.fillStyle = crew.primary; g.beginPath(); g.arc(px, py, 4.0, 0, 7); g.fill();
         } else if (p.role === 'gk') {
-          dot(p, crew.trim, 3.4);
-          dot(p, crew.primary, 2.2);
+          g.fillStyle = crew.trim; g.beginPath(); g.arc(px, py, 3.4, 0, 7); g.fill();
+          g.fillStyle = crew.primary; g.beginPath(); g.arc(px, py, 2.2, 0, 7); g.fill();
         } else {
-          dot(p, crew.primary, 2.8);
+          g.fillStyle = crew.primary; g.beginPath(); g.arc(px, py, 2.8, 0, 7); g.fill();
         }
       }
       if (referee) {
-        dot(referee, '#ffe234', 3.2);
-        dot(referee, '#ffffff', 1.4);
+        const rx = ox + referee.x * kx, ry = oy + referee.y * ky;
+        g.fillStyle = '#ffe234'; g.beginPath(); g.arc(rx, ry, 3.2, 0, 7); g.fill();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(rx, ry, 1.4, 0, 7); g.fill();
       }
-      dot(ball, '#ffffff', 2.4);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ox + ball.x * kx, oy + ball.y * ky, 2.4, 0, 7); g.fill();
     }
+
+    const HINTS_HAS = [['R', 'Through'], ['F', 'Run'], ['J', 'Roulette'], ['L', 'Feint'], ['K', 'Chop'], ['I', 'Flick']];
+    const HINTS_NO = [['Z', 'Jockey'], ['C', 'Tackle'], ['V', 'Slide'], ['E', 'Press'], ['X', 'Switch']];
+    let _vigGrad = null, _vigW = 0, _vigH = 0;
 
     function renderFrame() {
       const amp = gameState.shakeTime > 0 ? gameState.shakeIntensity * 2 : 0;
       if (!amp) gameState.shakeIntensity = 0;
+      // NOTE: these two Math.random calls are kept exactly as in V15 so the random sequence is untouched.
       viewState.sx = (Math.random() - 0.5) * amp; viewState.sy = (Math.random() - 0.5) * amp;
+      pjBasis();
       drawArena();
 
       const isoOn = !!window.iso3DReady;
       if (isoOn && window.isoDrawShadows) window.isoDrawShadows(ctx);
 
-      const renderables = [];
-      if (!isoOn) {
+      if (isoOn) {
+        drawBallAndEffects();
+      } else {
+        const renderables = [];
         for (const p of players) {
           const iso = worldToIso(p.x, p.y, 0);
           renderables.push({ kind: 'player', obj: p, depth: iso.depth });
@@ -4497,17 +4833,17 @@
           const rIso = worldToIso(referee.x, referee.y, 0);
           renderables.push({ kind: 'player', obj: referee, depth: rIso.depth });
         }
-      }
-      const bIso = worldToIso(ball.x, ball.y, ball.z);
-      renderables.push({ kind: 'ball', obj: ball, depth: bIso.depth });
+        const bIso = worldToIso(ball.x, ball.y, ball.z);
+        renderables.push({ kind: 'ball', obj: ball, depth: bIso.depth });
 
-      renderables.sort((a, b) => b.depth - a.depth);
+        renderables.sort((a, b) => b.depth - a.depth);
 
-      for (const item of renderables) {
-        if (item.kind === 'player') drawPlayer(item.obj);
-        else drawBallAndEffects();
+        for (const item of renderables) {
+          if (item.kind === 'player') drawPlayer(item.obj);
+          else drawBallAndEffects();
+        }
       }
-      drawGoalFrame(-1);
+      drawGoalFrameV16(-1);
 
       if (isoOn && window.isoRenderPlayers) window.isoRenderPlayers();
 
@@ -4563,9 +4899,12 @@
         }
       }
       const w = viewState.width, h = viewState.height;
-      const v = ui.createRadialGradient(w / 2, h * 0.55, h * 0.25, w / 2, h * 0.55, Math.max(w, h) * 0.75);
-      v.addColorStop(0, 'rgba(255,250,230,0.05)'); v.addColorStop(1, 'rgba(1,4,12,0.62)');
-      ui.fillStyle = v; ui.fillRect(0, 0, w, h);
+      if (!_vigGrad || _vigW !== w || _vigH !== h) {
+        _vigGrad = ui.createRadialGradient(w / 2, h * 0.55, h * 0.25, w / 2, h * 0.55, Math.max(w, h) * 0.75);
+        _vigGrad.addColorStop(0, 'rgba(255,250,230,0.05)'); _vigGrad.addColorStop(1, 'rgba(1,4,12,0.62)');
+        _vigW = w; _vigH = h;
+      }
+      ui.fillStyle = _vigGrad; ui.fillRect(0, 0, w, h);
       drawRadar(ui);
       if (gameState.phase === 'replay') {
         ui.fillStyle = '#05070c'; ui.fillRect(0, 0, w, h * 0.09); ui.fillRect(0, h * 0.91, w, h * 0.09);
@@ -4578,10 +4917,9 @@
         const wait = has
           ? dribbleState.skillCooldown / 0.45
           : (controlledPlayer.tackleCooldown || 0) / 0.7;
-        const hints = has
-          ? [['R', 'Through'], ['F', 'Run'], ['J', 'Roulette'], ['L', 'Feint'], ['K', 'Chop'], ['I', 'Flick']]
-          : [['Z', 'Jockey'], ['C', 'Tackle'], ['V', 'Slide'], ['E', 'Press'], ['X', 'Switch']];
-        hints.forEach(([key, name], i) => {
+        const hints = has ? HINTS_HAS : HINTS_NO;
+        for (let i = 0; i < hints.length; i++) {
+          const key = hints[i][0], name = hints[i][1];
           const x = 14 + i * 74, y = h - 62;
           ui.fillStyle = 'rgba(10,14,22,0.9)'; ui.fillRect(x, y, 68, 48);
           ui.fillStyle = has ? '#e2e8f0' : '#38bdf8';
@@ -4589,129 +4927,131 @@
           ui.textAlign = 'center'; ui.textBaseline = 'middle';
           ui.font = '700 18px "Barlow Condensed", sans-serif'; ui.fillStyle = '#f8fafc'; ui.fillText(key, x + 34, y + 16);
           ui.font = '500 13px "Barlow Condensed", sans-serif'; ui.fillStyle = '#cbd5e1'; ui.fillText(name, x + 34, y + 33);
-        });
+        }
       }
     }
 
     // =========================================================================
     // 7. HUD, MENU CONTROLS, KEYBOARD & TOUCH INPUTS
     // =========================================================================
+    // V16: HUD cache - DOM text / classes / styles / html are written only when a value changes
+    const _hudEls = {};
+    const _hudVals = {};
+    function _hudEl(id) { return _hudEls[id] || (_hudEls[id] = document.getElementById(id)); }
+    function _hudText(id, v) { if (_hudVals[id] !== v) { _hudVals[id] = v; const el = _hudEl(id); if (el) el.textContent = v; } }
+    function _hudClass(id, v) { const k = id + '#c'; if (_hudVals[k] !== v) { _hudVals[k] = v; const el = _hudEl(id); if (el) el.className = v; } }
+    function _hudStyle(id, prop, v) { const k = id + '#s' + prop; if (_hudVals[k] !== v) { _hudVals[k] = v; const el = _hudEl(id); if (el) el.style[prop] = v; } }
+    function _hudCls(id, cls, on) { const k = id + '#k' + cls; if (_hudVals[k] !== on) { _hudVals[k] = on; const el = _hudEl(id); if (el) el.classList.toggle(cls, on); } }
+    function _hudHtml(id, html) { const k = id + '#h'; if (_hudVals[k] !== html) { _hudVals[k] = html; const el = _hudEl(id); if (el) el.innerHTML = html; } }
+
     function updateHUD() {
       const homeCrew = CREW_COLORS[gameState.homeColorIdx];
       const awayCrew = CREW_COLORS[gameState.awayColorIdx];
 
-      document.getElementById('homeDot').style.backgroundColor = homeCrew.primary;
-      document.getElementById('awayDot').style.backgroundColor = awayCrew.primary;
-      document.getElementById('homeLabel').textContent = homeCrew.name.split(' ')[0];
-      document.getElementById('awayLabel').textContent = awayCrew.name.split(' ')[0];
+      _hudStyle('homeDot', 'backgroundColor', homeCrew.primary);
+      _hudStyle('awayDot', 'backgroundColor', awayCrew.primary);
+      _hudText('homeLabel', homeCrew.name.split(' ')[0]);
+      _hudText('awayLabel', awayCrew.name.split(' ')[0]);
 
-      document.getElementById('homeScore').textContent = String(gameState.score.home);
-      document.getElementById('awayScore').textContent = String(gameState.score.away);
+      _hudText('homeScore', String(gameState.score.home));
+      _hudText('awayScore', String(gameState.score.away));
 
-      const clockEl = document.getElementById('clockText');
+      let clockTxt;
       if (gameState.mode === 'timed3') {
         if (gameState.goldenGoal) {
-          clockEl.textContent = 'GOLDEN GOAL';
+          clockTxt = 'GOLDEN GOAL';
         } else {
           const mins = Math.floor(gameState.clock / 60);
           const secs = Math.floor(gameState.clock % 60);
-          clockEl.textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+          clockTxt = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
         }
       } else {
-        clockEl.textContent = 'FIRST TO 5';
+        clockTxt = 'FIRST TO 5';
       }
+      _hudText('clockText', clockTxt);
 
-      const diffTextEl = document.getElementById('difficultyText');
-      if (diffTextEl) diffTextEl.textContent = `AI: ${(gameState.difficulty || 'medium').toUpperCase()}`;
+      _hudText('difficultyText', `AI: ${(gameState.difficulty || 'medium').toUpperCase()}`);
       const stamVal = controlledPlayer ? Math.round(controlledPlayer.stamina) : 100;
       const stamLocked = controlledPlayer ? controlledPlayer.sprintLocked : false;
-      const staminaTextEl = document.getElementById('staminaText');
-      const staminaBarEl = document.getElementById('staminaBar');
 
-      staminaTextEl.textContent = stamLocked ? `RECOVERING ${stamVal}%` : `STAMINA ${stamVal}%`;
-      staminaTextEl.className = `tabular-nums ${stamVal < 15 ? 'text-rose-400' : 'text-emerald-300'}`;
-      staminaBarEl.style.width = `${Math.max(0, Math.min(100, stamVal))}%`;
-      staminaBarEl.className = stamVal < 15
+      _hudText('staminaText', stamLocked ? `RECOVERING ${stamVal}%` : `STAMINA ${stamVal}%`);
+      _hudClass('staminaText', `tabular-nums ${stamVal < 15 ? 'text-rose-400' : 'text-emerald-300'}`);
+      _hudStyle('staminaBar', 'width', `${Math.max(0, Math.min(100, stamVal))}%`);
+      _hudClass('staminaBar', stamVal < 15
         ? 'h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-75'
-        : 'h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-75';
+        : 'h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-75');
 
-      const chargeBox = document.getElementById('shotChargeBox');
-      const chargeFill = document.getElementById('shotChargeFill');
-      const chargeLabel = document.getElementById('chargeLabel');
       const showCharge = (controlledPlayer && ball.owner === controlledPlayer)
         ? (shotCharge.active ? shotCharge : (passCharge.active ? passCharge : null))
         : null;
       if (showCharge) {
         const isShot = showCharge === shotCharge;
-        chargeBox.classList.remove('hidden');
-        chargeLabel.textContent = isShot ? 'SHOT POWER' : (passCharge.through ? 'THROUGH POWER' : 'PASS POWER');
-        chargeLabel.className = `text-[11px] font-extrabold uppercase tracking-widest ${isShot ? 'text-amber-300' : passCharge.through ? 'text-sky-300' : 'text-cyan-300'}`;
-        chargeFill.style.width = `${Math.round(showCharge.power * 100)}%`;
-        chargeFill.style.background = isShot
+        _hudCls('shotChargeBox', 'hidden', false);
+        _hudText('chargeLabel', isShot ? 'SHOT POWER' : (passCharge.through ? 'THROUGH POWER' : 'PASS POWER'));
+        _hudClass('chargeLabel', `text-[11px] font-extrabold uppercase tracking-widest ${isShot ? 'text-amber-300' : passCharge.through ? 'text-sky-300' : 'text-cyan-300'}`);
+        _hudStyle('chargeFill', 'width', `${Math.round(showCharge.power * 100)}%`);
+        _hudStyle('chargeFill', 'background', isShot
           ? 'linear-gradient(90deg, #fbbf24, #f97316, #f43f5e)'
-          : (passCharge.through ? 'linear-gradient(90deg, #38bdf8, #6366f1)' : 'linear-gradient(90deg, #22d3ee, #34d399)');
+          : (passCharge.through ? 'linear-gradient(90deg, #38bdf8, #6366f1)' : 'linear-gradient(90deg, #22d3ee, #34d399)'));
       } else {
-        chargeBox.classList.add('hidden');
+        _hudCls('shotChargeBox', 'hidden', true);
       }
 
-      const bannerEl = document.getElementById('centerBanner');
       if (gameState.bannerTimer > 0) {
-        document.getElementById('bannerTitle').textContent = gameState.bannerText;
-        document.getElementById('bannerTitle').style.color = gameState.bannerColor;
-        document.getElementById('bannerSub').textContent = gameState.bannerSub;
-        bannerEl.classList.remove('opacity-0');
-        bannerEl.classList.add('opacity-100');
+        _hudText('bannerTitle', gameState.bannerText);
+        _hudStyle('bannerTitle', 'color', gameState.bannerColor);
+        _hudText('bannerSub', gameState.bannerSub);
+        _hudCls('centerBanner', 'opacity-0', false);
+        _hudCls('centerBanner', 'opacity-100', true);
       } else {
-        bannerEl.classList.remove('opacity-100');
-        bannerEl.classList.add('opacity-0');
+        _hudCls('centerBanner', 'opacity-100', false);
+        _hudCls('centerBanner', 'opacity-0', true);
       }
 
-      // V15: card counters in the scoreboard
-      const renderCards = (teamKey, elId) => {
-        const el = document.getElementById(elId);
-        if (!el) return;
-        const disc = (gameState.discipline && gameState.discipline[teamKey]) || {};
-        let html = '';
-        for (const id of Object.keys(disc)) {
-          const d = disc[id];
-          if (!d) continue;
-          if (d.red) html += '<span style="display:inline-block;width:8px;height:12px;border-radius:1px;margin-right:2px;background:#f43f5e"></span>';
-          else if ((d.yellow || 0) > 0) html += '<span style="display:inline-block;width:8px;height:12px;border-radius:1px;margin-right:2px;background:#facc15"></span>';
-        }
-        el.innerHTML = html;
-      };
-      renderCards('home', 'homeCards');
-      renderCards('away', 'awayCards');
+      // V15: card counters in the scoreboard (rewritten only when cards change)
+      const discH = (gameState.discipline && gameState.discipline.home) || {};
+      const discA = (gameState.discipline && gameState.discipline.away) || {};
+      let homeHtml = '', awayHtml = '';
+      for (const id of Object.keys(discH)) {
+        const d = discH[id];
+        if (!d) continue;
+        if (d.red) homeHtml += '<span style="display:inline-block;width:8px;height:12px;border-radius:1px;margin-right:2px;background:#f43f5e"></span>';
+        else if ((d.yellow || 0) > 0) homeHtml += '<span style="display:inline-block;width:8px;height:12px;border-radius:1px;margin-right:2px;background:#facc15"></span>';
+      }
+      for (const id of Object.keys(discA)) {
+        const d = discA[id];
+        if (!d) continue;
+        if (d.red) awayHtml += '<span style="display:inline-block;width:8px;height:12px;border-radius:1px;margin-right:2px;background:#f43f5e"></span>';
+        else if ((d.yellow || 0) > 0) awayHtml += '<span style="display:inline-block;width:8px;height:12px;border-radius:1px;margin-right:2px;background:#facc15"></span>';
+      }
+      _hudHtml('homeCards', homeHtml);
+      _hudHtml('awayCards', awayHtml);
 
       // V15: referee decision HUD (whistles, who gets the ball, cards)
-      const refHudEl = document.getElementById('refHud');
-      if (refHudEl) {
-        const rs = restartState;
-        const dec = gameState.refDecision || { text: '', hint: '', card: null, timer: 0 };
-        let showRef = false, refText = dec.text || '', refHint = dec.hint || '', refCard = dec.card || null;
-        if (gameState.phase === 'restart' && rs.active) {
-          showRef = true;
-          if (!refText) {
-            const teamName = rs.team === 'home' ? 'HOME' : 'AWAY';
-            const tl = { throw_in: 'THROW-IN', corner: 'CORNER', goal_kick: 'GOAL KICK', free_kick: rs.isOffside ? 'OFFSIDE' : 'FREE KICK', penalty: 'PENALTY' }[rs.type] || 'RESTART';
-            refText = rs.isOffside ? `OFFSIDE — ${teamName} FREE KICK` : `${tl} — ${teamName}`;
-          }
-          if (!refHint) refHint = restartHintText(rs);
-        } else if (dec.timer > 0) {
-          showRef = true;
-          refHint = refCard ? 'REFEREE DECISION' : '';
+      const rs = restartState;
+      const dec = gameState.refDecision || { text: '', hint: '', card: null, timer: 0 };
+      let showRef = false, refText = dec.text || '', refHint = dec.hint || '', refCard = dec.card || null;
+      if (gameState.phase === 'restart' && rs.active) {
+        showRef = true;
+        if (!refText) {
+          const teamName = rs.team === 'home' ? 'HOME' : 'AWAY';
+          const tl = { throw_in: 'THROW-IN', corner: 'CORNER', goal_kick: 'GOAL KICK', free_kick: rs.isOffside ? 'OFFSIDE' : 'FREE KICK', penalty: 'PENALTY' }[rs.type] || 'RESTART';
+          refText = rs.isOffside ? `OFFSIDE — ${teamName} FREE KICK` : `${tl} — ${teamName}`;
         }
-        refHudEl.classList.toggle('hidden', !showRef);
-        if (showRef) {
-          document.getElementById('refDecision').textContent = refText;
-          document.getElementById('refHint').textContent = refHint;
-          const icon = document.getElementById('refCardIcon');
-          if (refCard === 'yellow' || refCard === 'red') {
-            icon.classList.remove('hidden');
-            icon.style.backgroundColor = refCard === 'red' ? '#ef4444' : '#facc15';
-          } else {
-            icon.classList.add('hidden');
-          }
+        if (!refHint) refHint = restartHintText(rs);
+      } else if (dec.timer > 0) {
+        showRef = true;
+        refHint = refCard ? 'REFEREE DECISION' : '';
+      }
+      _hudCls('refHud', 'hidden', !showRef);
+      if (showRef) {
+        _hudText('refDecision', refText);
+        _hudText('refHint', refHint);
+        if (refCard === 'yellow' || refCard === 'red') {
+          _hudCls('refCardIcon', 'hidden', false);
+          _hudStyle('refCardIcon', 'backgroundColor', refCard === 'red' ? '#ef4444' : '#facc15');
+        } else {
+          _hudCls('refCardIcon', 'hidden', true);
         }
       }
     }
@@ -4807,6 +5147,13 @@
           : 'offside-btn py-1.5 rounded-lg text-[11px] font-bold uppercase text-slate-400 hover:text-white transition';
       });
 
+      document.querySelectorAll('.quality-btn').forEach(btn => {
+        const active = btn.dataset.quality === GFX.mode;
+        btn.className = active
+          ? 'quality-btn py-1.5 rounded-lg text-[11px] font-bold uppercase bg-cyan-500 text-slate-950 shadow transition'
+          : 'quality-btn py-1.5 rounded-lg text-[11px] font-bold uppercase text-slate-400 hover:text-white transition';
+      });
+
       const diffHints = {
         easy: 'Easy: slow reactions, loose marking, stray passes.',
         medium: 'Medium: fair press, sharper passing and shooting.',
@@ -4830,6 +5177,7 @@
         cancelPassCharge();
         refreshSetupUI();
         overlay.classList.remove('hidden');
+        menuNeedsDraw = true;
         updateHUD();
       } else {
         overlay.classList.add('hidden');
@@ -4840,12 +5188,14 @@
     }
 
     function resizeCanvas() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = (window.ISO_GFX && window.ISO_GFX.gameDpr) ? window.ISO_GFX.gameDpr() : Math.min(window.devicePixelRatio || 1, 2);
       viewState.width = window.innerWidth;
       viewState.height = window.innerHeight;
-      canvas.width = Math.floor(viewState.width * dpr);
-      canvas.height = Math.floor(viewState.height * dpr);
+      const tw = Math.floor(viewState.width * dpr), th = Math.floor(viewState.height * dpr);
+      if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      menuNeedsDraw = true;
+      gfxResetPerf(24);
     }
 
     canvas.addEventListener('pointerdown', () => { if (gameState.phase === 'replay') replay.t = 1e9; });
@@ -4989,6 +5339,13 @@
         if (!gameState.offsideEnabled) clearOffsideState();
         refreshSetupUI();
         updateHUD();
+      });
+    });
+
+    document.querySelectorAll('.quality-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        gfxSetMode(btn.dataset.quality);
+        refreshSetupUI();
       });
     });
 
@@ -6579,17 +6936,36 @@
       updateCameraTracking(dt);
     }
 
+    let _prevOverlayPaused = false;
     function mainLoop(timestamp) {
+      if (document.hidden) { lastTimestamp = 0; window.requestAnimationFrame(mainLoop); return; }
       if (!lastTimestamp) lastTimestamp = timestamp;
       const rawDt = (timestamp - lastTimestamp) / 1000;
       lastTimestamp = timestamp;
       const dt = Math.max(0.001, Math.min(0.05, rawDt));
 
+      const loopStart = performance.now();
       stepSimulation(dt);
-      renderFrame();
-
+      const overlayPaused = !document.getElementById('setupOverlay').classList.contains('hidden')
+        || !document.getElementById('gameoverOverlay').classList.contains('hidden');
+      if (overlayPaused && !_prevOverlayPaused) menuNeedsDraw = true;
+      _prevOverlayPaused = overlayPaused;
+      const readyOrFailed = !!(window.iso3DReady || window.iso3DError);
+      if (!overlayPaused || menuNeedsDraw || (readyOrFailed && !menuRendered3D)) {
+        renderFrame();
+        if (overlayPaused) { menuNeedsDraw = false; if (readyOrFailed) menuRendered3D = true; }
+        else menuRendered3D = readyOrFailed;
+      }
+      gfxFrameTick(loopStart, performance.now() - loopStart, overlayPaused);
       window.requestAnimationFrame(mainLoop);
     }
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      lastTimestamp = 0;
+      menuNeedsDraw = true;
+      gfxResetPerf(30);
+    });
 
     window.addEventListener('DOMContentLoaded', () => {
       resizeCanvas();
@@ -10473,6 +10849,22 @@ three/build/three.module.js:
   const clipTemplate = {};
   const rigs = new Map();
   let ready = false;
+  // V16: graphics quality state (window.ISO_GFX is defined by the game script)
+  let gfxAA = true;
+  const actorsBuf = [];
+  let frameNo = 0;
+  let _shadowGradN = null, _shadowGradD = null;
+  const _riOpts = { loop: true, fade: 0.2, speed: 1 };
+  // V16: three.js builds each skeleton's bone texture on its first render and that consumes Math.random
+  // (UUID draws). A rig hidden by culling still gets its bone textures built now, so the number of
+  // random draws stays the same as V15, where every rig is rendered.
+  function ensureRigBoneTextures(rig) {
+    rig.model.traverse(o => {
+      if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture === null) o.skeleton.computeBoneTexture();
+    });
+  }
+  function gfxWebglScale() { const g = window.ISO_GFX; const s = g && g.webglScale ? g.webglScale() : 1; return Math.max(0.4, Math.min(1.25, s || 1)); }
+  function gfxAAWanted() { const g = window.ISO_GFX; return !(g && g.antialias && g.antialias() === false); }
   const axeTempQ = new THREE.Quaternion();
   const ballAxis = new THREE.Vector3();
   const ballQuat = new THREE.Quaternion();
@@ -10965,19 +11357,42 @@ three/build/three.module.js:
       if (headBone) headBone.attach(beard);
     }
     const spine3 = bones.spine_03;
-    function makeDecal(num, ink, outline, w, h, pos, rotY) {
-      const mat = new THREE.MeshStandardMaterial({ map: numberTexture(num, ink, outline), transparent: true, alphaTest: 0.12, roughness: 0.85, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-      mesh.position.copy(pos); mesh.rotation.y = rotY;
+    // V16: back + front number decals merged into one mesh (one draw call instead of two)
+    function makeDecalPair(num, ink, outline) {
+      const tex = numberTexture(num, ink, outline);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.12, roughness: 0.85, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+      const specs = [[0.245, 0.27, 0, 1.295, -0.196, Math.PI], [0.16, 0.175, 0, 1.335, 0.162, 0]];
+      const P = [], NN = [], U = [], I = [];
+      let base = 0;
+      for (const sp of specs) {
+        const g = new THREE.PlaneGeometry(sp[0], sp[1]);
+        const m = new THREE.Matrix4().makeRotationY(sp[5]).setPosition(sp[2], sp[3], sp[4]);
+        g.applyMatrix4(m);
+        const gp = g.attributes.position.array, gn = g.attributes.normal.array, gu = g.attributes.uv.array, gi = g.index.array;
+        for (let i = 0; i < gp.length; i++) P.push(gp[i]);
+        for (let i = 0; i < gn.length; i++) NN.push(gn[i]);
+        for (let i = 0; i < gu.length; i++) U.push(gu[i]);
+        for (let i = 0; i < gi.length; i++) I.push(gi[i] + base);
+        base += g.attributes.position.count;
+        g.dispose();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+      geo.setIndex(I);
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false; mesh.userData.genMat = true; mesh.userData.gen = true;
+      // V15 builds two decals (2 materials + 2 geometries + 2 meshes = 6 UUIDs); V16 builds 5 UUIDs.
+      // One extra UUID worth of Math.random draws keeps the random sequence identical to V15.
+      for (let k = 0; k < 4; k++) Math.random();
       return mesh;
     }
     const num = p.number != null ? p.number : 0;
-    const backDecal = makeDecal(num, palette.ink, palette.outline, 0.245, 0.27, V(0, 1.295, -0.196), Math.PI);
-    const frontDecal = makeDecal(num, palette.ink, palette.outline, 0.16, 0.175, V(0, 1.335, 0.162), 0);
-    model.add(backDecal, frontDecal);
+    const decalPair = makeDecalPair(num, palette.ink, palette.outline);
+    model.add(decalPair);
     root.updateMatrixWorld(true);
-    if (spine3) { spine3.attach(backDecal); spine3.attach(frontDecal); }
+    if (spine3) spine3.attach(decalPair);
 
     const mixer = new THREE.AnimationMixer(model);
     const actions = {};
@@ -10992,7 +11407,8 @@ three/build/three.module.js:
       prevYaw: Math.atan2(p.facingX, p.facingY), yaw: Math.atan2(p.facingX, p.facingY),
       prevStumble: p.stumbleTimer || 0, slideActive: false, diving: false, headerCd: 0, turnCd: 0, runPhase: Math.random() * 6,
       phase: Math.random() * 6.28, bones, axes, showcase: null, showcaseDirty: false, kitKey: '', diveDirLocal: 1, diveT: 0, diveDur: 0.84, diveCd: 0,
-      genMeshes, hair, beard, decals: [backDecal, frontDecal], materials: [bodyMat, jMat, sMat, soMat, bMat]
+      genMeshes, hair, beard, decals: [decalPair], materials: [bodyMat, jMat, sMat, soMat, bMat],
+      tgt: { slide: 0, dive: 0, kSlide: 0, cheer: 0, dejected: 0, jockey: 0, gkReady: 0, gkHold: 0, dribble: 0, idleLook: 0, breath: 0 }
     };
     return rig;
   }
@@ -11173,7 +11589,7 @@ three/build/three.module.js:
 
     // base locomotion / stance
     if (rig.lock <= 0 && !rig.diving && !rig.slideActive) {
-      let clip = 'idle'; let opts = { loop: true, fade: 0.2 };
+      let clip = 'idle'; const opts = _riOpts; opts.loop = true; opts.fade = 0.2; opts.speed = 1;
       if (celebrating) {
         if (isScorer) { clip = 'idle'; opts.speed = 0.35; }
         else if (speed > 140) { clip = 'run'; opts.speed = clamp(speed / 165, 0.8, 1.35); }
@@ -11215,8 +11631,9 @@ three/build/three.module.js:
       if (clip) setClip(rig, clip, opts);
     }
 
-    // procedural layer targets
-    const tgt = { slide: 0, dive: 0, kSlide: 0, cheer: 0, dejected: 0, jockey: 0, gkReady: 0, gkHold: 0, dribble: 0, idleLook: 0, breath: 0 };
+    // procedural layer targets (V16: reuse one object per rig)
+    const tgt = rig.tgt;
+    for (const key in tgt) tgt[key] = 0;
     if (celebrating) {
       if (isScorer) {
         const prog = 1 - clamp(gameState.celebrationTimer / 2.5, 0, 1);
@@ -11238,7 +11655,7 @@ three/build/three.module.js:
     if (rig.current === 'idle' && rig.lock <= 0 && !celebrating && !gk && speed < 22) tgt.idleLook = 1;
     if (rig.current === 'idle' && rig.lock <= 0) tgt.breath = 1;
     const k = 1 - Math.exp(-dt * 10);
-    for (const key of Object.keys(tgt)) {
+    for (const key in tgt) {
       const rate = (key === 'slide' || key === 'dive') ? 16 : (key === 'kSlide' || key === 'cheer' ? 12 : 10);
       L[key] = lerp(L[key], tgt[key], 1 - Math.exp(-dt * rate));
     }
@@ -11447,7 +11864,20 @@ three/build/three.module.js:
 
   // ------------------------------------------------------------------ shadows (2D canvas, under WebGL players)
   function isoDrawShadows(c) {
-    for (const p of (typeof referee !== 'undefined' && referee ? players.concat([referee]) : players)) {
+    if (!_shadowGradN) {
+      _shadowGradN = c.createRadialGradient(0, 0, 1 / 25, 0, 0, 1);
+      _shadowGradN.addColorStop(0, 'rgba(2,6,18,0.46)');
+      _shadowGradN.addColorStop(0.55, 'rgba(2,6,18,0.26)');
+      _shadowGradN.addColorStop(1, 'rgba(2,6,18,0)');
+      _shadowGradD = c.createRadialGradient(0, 0, 1 / 34, 0, 0, 1);
+      _shadowGradD.addColorStop(0, 'rgba(2,6,18,0.55)');
+      _shadowGradD.addColorStop(0.55, 'rgba(2,6,18,0.26)');
+      _shadowGradD.addColorStop(1, 'rgba(2,6,18,0)');
+    }
+    const count = players.length;
+    const total = count + ((typeof referee !== 'undefined' && referee) ? 1 : 0);
+    for (let i = 0; i < total; i++) {
+      const p = i < count ? players[i] : referee;
       const rig = rigs.get(p.id);
       const iso = worldToIso(p.x, p.y, 0.5);
       if (!iso.visible) continue;
@@ -11456,13 +11886,9 @@ three/build/three.module.js:
       const rx = (down ? 34 : 25) * f;
       c.save();
       c.translate(iso.x + 3 * f, iso.y + 2 * f);
-      c.scale(down ? 1.5 : 1.0, down ? 0.62 : 0.66);
-      const sh = c.createRadialGradient(0, 0, 1, 0, 0, rx);
-      sh.addColorStop(0, down ? 'rgba(2,6,18,0.55)' : 'rgba(2,6,18,0.46)');
-      sh.addColorStop(0.55, 'rgba(2,6,18,0.26)');
-      sh.addColorStop(1, 'rgba(2,6,18,0)');
-      c.fillStyle = sh;
-      c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill();
+      c.scale((down ? 1.5 : 1.0) * rx, (down ? 0.62 : 0.66) * rx);
+      c.fillStyle = down ? _shadowGradD : _shadowGradN;
+      c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fill();
       c.restore();
 
       if (p === controlledPlayer && (gameState.phase === 'playing' || gameState.phase === 'goal_celebration')) {
@@ -11530,19 +11956,48 @@ three/build/three.module.js:
     lastFrameMs = nowMs;
     const t = nowMs / 1000;
 
-    const actors = (typeof referee !== 'undefined' && referee) ? players.concat([referee]) : players;
+    const prof = (window.ISO_GFX && window.ISO_GFX.profile) ? window.ISO_GFX.profile() : null;
+    const stride = prof ? (prof.farStride || 1) : 1;
+
+    actorsBuf.length = 0;
+    for (let i = 0; i < players.length; i++) actorsBuf.push(players[i]);
+    if (typeof referee !== 'undefined' && referee) actorsBuf.push(referee);
+
     const kitKeyBase = gameState.homeColorIdx + '/' + gameState.awayColorIdx;
-    for (const p of actors) {
+    // Rig create / dispose order is the same as V15 (keeps the Math.random sequence identical).
+    for (let i = 0; i < actorsBuf.length; i++) {
+      const p = actorsBuf[i];
       let rig = rigs.get(p.id);
       const key = kitKeyBase + '/' + p.team + '/' + p.role;
       if (rig && (rig.p !== p || rig.kitKey !== key)) { disposeRig(rig); rigs.delete(p.id); rig = null; }
       if (!rig) { rig = createRig(p); rig.kitKey = key; rigs.set(p.id, rig); }
     }
-    for (const [id, rig] of rigs) if (!actors.some(p => p.id === id)) { disposeRig(rig); rigs.delete(id); }
+    if (rigs.size > actorsBuf.length) {
+      for (const [id, rig] of rigs) {
+        let found = false;
+        for (let i = 0; i < actorsBuf.length; i++) if (actorsBuf[i].id === id) { found = true; break; }
+        if (!found) { disposeRig(rig); rigs.delete(id); }
+      }
+    }
 
-    for (const p of actors) {
+    frameNo = (frameNo + 1) & 0xffff;
+    const W = viewState.width, H = viewState.height;
+    const celebrating = gameState.phase === 'goal_celebration';
+    for (let i = 0; i < actorsBuf.length; i++) {
+      const p = actorsBuf[i];
       const rig = rigs.get(p.id); if (!rig) continue;
       rig.p = p;
+      // V16: hide rigs that are fully outside the camera view (they draw no pixels)
+      const iso = worldToIso(p.x, p.y, 0);
+      const sf = iso.scaleFactor || 0;
+      const pad = Math.max(70, 150 * Math.min(2.6, sf));
+      const vis = iso.visible && iso.depth > 4 && iso.x > -pad && iso.x < W + pad && iso.y > -pad * 1.5 && iso.y < H + pad;
+      rig.root.visible = vis;
+      if (!vis) { ensureRigBoneTextures(rig); continue; }
+      if (stride > 1 && !celebrating && p !== controlledPlayer && ball.owner !== p) {
+        const dx = p.x - ball.x, dy = p.y - ball.y;
+        if (dx * dx + dy * dy > 620 * 620 && ((frameNo + i) % stride) !== 0) continue;
+      }
       updateRig(rig, p, dt, t);
     }
     updateBallMesh(dt);
@@ -11551,17 +12006,57 @@ three/build/three.module.js:
   }
 
   // ------------------------------------------------------------------ setup
+  // V16: renderer can be rebuilt on a fresh canvas to toggle MSAA (Low quality).
+  function makeRenderer(aa, replaceCanvas) {
+    let cv = document.getElementById('glCanvas');
+    if (replaceCanvas && cv) {
+      const fresh = cv.cloneNode(false);
+      cv.parentNode.replaceChild(fresh, cv);
+      cv = fresh;
+    }
+    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: aa, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    r.setClearColor(0x000000, 0);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.08;
+    r.autoClear = true;
+    return r;
+  }
+
   function resizeIso() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth, h = window.innerHeight;
+    const g = window.ISO_GFX;
+    const uiDpr = (g && g.uiDpr) ? g.uiDpr() : Math.min(window.devicePixelRatio || 1, 2);
     if (uiCanvas) {
-      uiCanvas.width = Math.floor(w * dpr); uiCanvas.height = Math.floor(h * dpr);
-      uiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const tw = Math.floor(w * uiDpr), th = Math.floor(h * uiDpr);
+      if (uiCanvas.width !== tw || uiCanvas.height !== th) {
+        uiCanvas.width = tw; uiCanvas.height = th;
+        uiCtx.setTransform(uiDpr, 0, 0, uiDpr, 0, 0);
+      }
     }
     if (renderer) {
-      renderer.setPixelRatio(dpr);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pr = Math.max(0.45, dpr * gfxWebglScale());
+      renderer.setPixelRatio(pr);
       renderer.setSize(w, h, false);
     }
+  }
+
+  function isoApplyQuality() {
+    if (!renderer) return;
+    const want = gfxAAWanted();
+    if (want !== gfxAA) {
+      try {
+        const oldGl = renderer.getContext();
+        renderer.dispose();
+        const lose = oldGl && oldGl.getExtension && oldGl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      } catch (e) {}
+      renderer = makeRenderer(want, true);
+      gfxAA = want;
+    }
+    resizeIso();
+    if (ballMesh && scene) scene.traverse(function (o) { if (o.isMesh && o.material && o.material.needsUpdate) o.material.needsUpdate = false; });
   }
 
   async function initIso3D() {
@@ -11574,13 +12069,8 @@ three/build/three.module.js:
     uiCtx = uiCanvas.getContext('2d');
     window.isoUI = uiCtx;
 
-    const glCanvas = document.getElementById('glCanvas');
-    renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
-    renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.autoClear = true;
+    gfxAA = gfxAAWanted();
+    renderer = makeRenderer(gfxAA, false);
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(35, 1, 1, 10000);
@@ -11736,6 +12226,7 @@ three/build/three.module.js:
   window.isoDrawShadows = isoDrawShadows;
   window.isoRenderPlayers = isoRenderPlayers;
   window.isoResize = resizeIso;
+  window.isoApplyQuality = isoApplyQuality;
 
   function boot() { initIso3D().catch(err => { console.error('[iso3d] init failed', err); window.iso3DError = String(err && err.stack || err); }); }
   if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => setTimeout(boot, 0));
