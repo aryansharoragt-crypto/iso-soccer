@@ -71,6 +71,63 @@
     }
     canvas#glCanvas { z-index: 4; }
     canvas#uiCanvas { z-index: 5; }
+
+    /* ===== V17: stamina tiers, sub notice, substitutions panel ===== */
+    #staminaBar.stam-green { background: linear-gradient(90deg, #34d399, #67e8f9); }
+    #staminaBar.stam-yellow { background: linear-gradient(90deg, #fbbf24, #fde047); }
+    #staminaBar.stam-red { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+    #staminaText.stam-green { color: #6ee7b7; }
+    #staminaText.stam-yellow { color: #fcd34d; }
+    #staminaText.stam-red { color: #fb7185; }
+
+    /* ===== V18: HUD stamina meter readability ===== */
+    #staminaText { font-size: 12px; font-weight: 800; letter-spacing: 0.03em; }
+    #staminaTrack { height: 10px; }
+
+    #subNotice { position: fixed; left: 50%; transform: translateX(-50%); bottom: 148px; z-index: 22; pointer-events: none; display: none; }
+    #subNotice.show { display: block; }
+    #subNotice > div { display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-radius: 4px; background: rgba(10, 14, 22, 0.94); border: 1px solid rgba(56, 189, 248, 0.5); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 16px; letter-spacing: 0.05em; text-transform: uppercase; color: #fff; white-space: nowrap; }
+    #subNotice .sub-tag { font-size: 11px; font-weight: 800; color: #0a0e16; background: #38bdf8; padding: 2px 6px; border-radius: 3px; letter-spacing: 0.08em; }
+
+    .v17-subs-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 4px; background: rgba(2, 6, 23, 0.6); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .v17-subs-label { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #cbd5e1; }
+    #subsInfo { margin-top: 3px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; }
+    #openSubsBtn { padding: 9px 20px; border-radius: 4px; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 13px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; border: 1px solid rgba(56, 189, 248, 0.55); background: rgba(8, 51, 68, 0.8); color: #7dd3fc; }
+    #openSubsBtn:hover { background: rgba(8, 51, 68, 1); }
+    #openSubsBtn:disabled { opacity: 0.45; cursor: not-allowed; border-color: rgba(255, 255, 255, 0.12); color: #94a3b8; background: rgba(15, 23, 42, 0.6); }
+
+    #subsPanel { position: fixed; inset: 0; z-index: 40; display: none; align-items: flex-start; justify-content: center; padding: 14px; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(6px); overflow-y: auto; }
+    #subsPanel.open { display: flex; }
+    #subsPanel .subs-card { width: 100%; max-width: 780px; margin: auto; padding: 18px 20px; border-radius: 4px; background: rgba(10, 14, 22, 0.97); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+    .subs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .subs-title { font-size: 24px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; line-height: 1.05; }
+    .subs-sub { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8; }
+    .subs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 640px) { .subs-cols { grid-template-columns: 1fr; } }
+    .subs-col-title { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #38bdf8; margin-bottom: 6px; }
+    .sub-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; margin-bottom: 6px; border-radius: 4px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.09); color: #e2e8f0; text-align: left; cursor: pointer; font-family: inherit; }
+    .sub-row:hover { border-color: rgba(56, 189, 248, 0.55); }
+    .sub-row.sel { border-color: #22d3ee; background: rgba(8, 51, 68, 0.9); box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.55) inset; }
+    .sub-row.used { opacity: 0.42; cursor: not-allowed; }
+    .sub-row.used:hover { border-color: rgba(255, 255, 255, 0.09); }
+    .sub-num { width: 26px; flex: 0 0 26px; text-align: center; font-size: 15px; font-weight: 900; color: #f8fafc; background: rgba(255, 255, 255, 0.09); border-radius: 3px; padding: 2px 0; }
+    .sub-name { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-pos { flex: 0 0 44px; text-align: center; font-size: 11px; font-weight: 900; letter-spacing: 0.06em; color: #0a0e16; background: #cbd5e1; border-radius: 3px; padding: 2px 0; }
+    .sub-pos.gk { background: #fbbf24; }
+    .sub-stam { flex: 0 0 96px; display: flex; align-items: center; gap: 6px; }
+    .sub-stam-track { flex: 1 1 auto; height: 8px; border-radius: 2px; background: rgba(2, 6, 23, 0.95); border: 1px solid rgba(255, 255, 255, 0.14); overflow: hidden; }
+    .sub-stam-fill { display: block; height: 100%; }
+    .sub-stam-txt { flex: 0 0 32px; text-align: right; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: #cbd5e1; }
+    .subs-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+    .subs-msg { flex: 1 1 100%; min-height: 18px; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #7dd3fc; }
+    .subs-msg.warn { color: #fbbf24; }
+    .subs-msg.ok { color: #34d399; }
+    #subsPick { flex: 1 1 auto; }
+    .subs-btn { padding: 10px 18px; border-radius: 4px; font-family: inherit; font-size: 13px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.08); color: #fff; }
+    .subs-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .subs-btn.primary { background: #22d3ee; border-color: #22d3ee; color: #0a0e16; }
+    .subs-btn.primary:hover { background: #67e8f9; }
+    .subs-btn.primary:disabled { opacity: 0.35; cursor: not-allowed; background: #22d3ee; }
   </style>
 </head>
 <body>
@@ -110,7 +167,7 @@
           <span class="flex items-center gap-1.5"><span id="homeCards" class="flex gap-0.5"></span><span class="tabular-nums text-slate-400">8V8 · 7+GK</span><span id="awayCards" class="flex gap-0.5"></span></span>
         </div>
 
-        <div class="w-full h-2 rounded-full bg-slate-950/90 overflow-hidden border border-white/10">
+        <div id="staminaTrack" class="w-full h-2 rounded-full bg-slate-950/90 overflow-hidden border border-white/10">
           <div id="staminaBar" class="h-full w-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-75"></div>
         </div>
       </div>
@@ -168,6 +225,38 @@
       </div>
     </div>
 
+
+    <!-- V17 Substitution notice -->
+    <div id="subNotice"><div><span class="sub-tag" id="subNoticeTag">SUB</span><span id="subNoticeText">SUB: - off, - on</span></div></div>
+
+    <!-- V17 Substitutions Panel (opened from the pause menu) -->
+    <div id="subsPanel" aria-hidden="true">
+      <div class="subs-card">
+        <div class="subs-head">
+          <div>
+            <div class="subs-title">Substitutions</div>
+            <div id="subsPanelInfo" class="subs-sub">HOME SUBS LEFT 5 OF 5</div>
+          </div>
+          <button id="closeSubsBtn" type="button" class="subs-btn">Back</button>
+        </div>
+        <div class="subs-cols">
+          <div>
+            <div class="subs-col-title">On pitch - pick a player to take off</div>
+            <div id="subsOnList"></div>
+          </div>
+          <div>
+            <div class="subs-col-title">Bench - pick a player to bring on</div>
+            <div id="subsBenchList"></div>
+          </div>
+        </div>
+        <div class="subs-foot">
+          <div id="subsMsg" class="subs-msg"></div>
+          <div id="subsPick" class="subs-sub">SELECT A PLAYER AND A BENCH PLAYER</div>
+          <button id="confirmSubBtn" type="button" class="subs-btn primary" disabled>Confirm Sub</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Pre-Match & Pause Overlay -->
     <div id="setupOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 bg-slate-950/65 backdrop-blur-sm overflow-y-auto">
       <div class="glass-panel w-full max-w-2xl rounded-3xl p-5 sm:p-7 my-auto">
@@ -179,6 +268,15 @@
           <button id="closeMenuBtn" class="hidden rounded-xl px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white transition">
             Resume
           </button>
+        </div>
+
+        <!-- V17 Substitutions -->
+        <div class="v17-subs-box">
+          <div>
+            <div class="v17-subs-label">Substitutions</div>
+            <div id="subsInfo">SUBS LEFT 5</div>
+          </div>
+          <button id="openSubsBtn" type="button">Subs</button>
         </div>
 
         <!-- Team Colors -->
@@ -657,7 +755,13 @@
         away: { shots: 0, passes: 0, passesCompleted: 0, tackles: 0, saves: 0, fouls: 0, yellows: 0, reds: 0, offsides: 0, corners: 0, throwIns: 0, goalKicks: 0, freeKicks: 0, penalties: 0 }
       },
       discipline: { home: {}, away: {} },
-      refDecision: { text: '', hint: '', card: null, team: null, timer: 0 }
+      refDecision: { text: '', hint: '', card: null, team: null, timer: 0 },
+      // V17: substitutions, sub notice, match minute clock
+      subs: null,
+      subNotice: { text: '', tag: '', team: null, timer: 0 },
+      matchElapsed: 0,
+      goldenGoalTime: 0,
+      __freshLineup: true
     };
 
     // =========================================================================
@@ -888,8 +992,416 @@
       home_5: 'MOSS', home_6: 'ECHO', home_7: 'NOVA',
       away_gk: 'VAULT', away_1: 'RIOT', away_2: 'TALON', away_3: 'ONYX', away_4: 'CINDER',
       away_5: 'DUSK', away_6: 'HAVOC', away_7: 'VIPER',
+      home_b1: 'ROOK', home_b2: 'PIXEL', home_b3: 'TITAN', home_b4: 'BLAZE',
+      away_b1: 'SLATE', away_b2: 'QUILL', away_b3: 'FORGE', away_b4: 'RAPTOR',
       ref: 'REF'
     };
+
+    // =========================================================================
+    // V17: STAMINA & SUBSTITUTIONS
+    // =========================================================================
+    // Clean hooks for V18 (team select & tactics): window.ISO_V17 exposes the bench definitions,
+    // role labels, formation slots and substitution functions. V18 can replace the bench
+    // (setBenchDefs), rename position labels (setRoleLabels) or change FORMATION before
+    // resetMatch() without touching the stamina or substitution logic.
+    const V17 = {
+      benchSize: 4,
+      humanMaxSubs: 5,
+      botMaxSubs: 3,
+      lowIndicator: 25,          // other players show a small stamina bar below this
+      botLowStamina: 25,         // bots always sub a player below this
+      botMinuteMark: 55,         // after this match minute bots also sub tired players
+      botMinuteStamina: 48,
+      botLateMinute: 75,
+      botLateStamina: 58,
+      botCheckEvery: 1.0,        // seconds between bot sub checks
+      // Stamina rates per second at normal match pace (before the role multiplier).
+      drain: {
+        sprint: 0.42,            // full sprint
+        hardRun: 0.075,          // running hard (near top normal speed)
+        run: 0.04,               // normal running / jogging
+        walkRegen: 0.02,         // walking recovers slowly
+        standRegen: 0.06,        // standing recovers
+        stoppageRegen: 0.15,     // waiting for a restart / stoppage
+        charge: 0.8,             // extra per second while charging a shot/pass (scaled by power)
+        slideCost: 1.5,          // one-off cost of a slide tackle
+        tackleCost: 0.6          // one-off cost of a standing tackle
+      },
+      // Role stamina cost multipliers: runners (fullbacks, midfielders, attacking mid) tire faster
+      // than centre backs, strikers and the keeper.
+      roleMult: { GK: 0.55, CB: 0.85, FB: 1.10, CM: 1.12, AM: 1.02, ST: 0.88 },
+      // Fatigue effects: at 0 stamina a player loses 13% top speed and is slightly less accurate.
+      fatigue: { speedLoss: 0.13, from: 70, accuracy: 0.30, tackle: 0.10 },
+      // Bench definitions per team: role group, position label, shirt number, name.
+      benchDefs: {
+        home: [
+          { id: 'home_b1', group: 'DEF', label: 'CB', role: 'outfield', number: 4, name: 'ROOK' },
+          { id: 'home_b2', group: 'MID', label: 'CM', role: 'outfield', number: 7, name: 'PIXEL' },
+          { id: 'home_b3', group: 'MID', label: 'CM', role: 'outfield', number: 12, name: 'TITAN' },
+          { id: 'home_b4', group: 'FWD', label: 'ST', role: 'outfield', number: 11, name: 'BLAZE' }
+        ],
+        away: [
+          { id: 'away_b1', group: 'DEF', label: 'CB', role: 'outfield', number: 4, name: 'SLATE' },
+          { id: 'away_b2', group: 'MID', label: 'CM', role: 'outfield', number: 7, name: 'QUILL' },
+          { id: 'away_b3', group: 'MID', label: 'CM', role: 'outfield', number: 12, name: 'FORGE' },
+          { id: 'away_b4', group: 'FWD', label: 'ST', role: 'outfield', number: 11, name: 'RAPTOR' }
+        ]
+      },
+      // Position labels shown on the subs screen (V18 tactics can override these).
+      slotLabels: { GK: 'GK', 0: 'CAM', 1: 'RB', 2: 'CB', 3: 'LB', 4: 'CM', 5: 'CM', 6: 'ST' },
+      // Bench spots by the touchline (home = +y side, away = -y side, between pitch and stands).
+      benchY: PITCH.halfWid + 96,
+      benchX: [-126, -42, 42, 126]
+    };
+
+    function roleGroupOf(p) {
+      if (!p) return 'MID';
+      if (p.role === 'gk') return 'GK';
+      if (p.position === 'DEF') return 'DEF';
+      if (p.position === 'FWD') return 'FWD';
+      return 'MID';
+    }
+    function slotLabelOf(p) {
+      if (!p) return '';
+      if (p.role === 'gk') return V17.slotLabels.GK || 'GK';
+      const k = p.slot;
+      return (V17.slotLabels[k] != null ? V17.slotLabels[k] : (p.position || 'CM'));
+    }
+    function roleMultOf(p) {
+      if (!p) return 1;
+      if (p.role === 'gk') return V17.roleMult.GK;
+      const lbl = slotLabelOf(p);
+      if (lbl === 'CB') return V17.roleMult.CB;
+      if (lbl === 'RB' || lbl === 'LB' || lbl === 'FB' || lbl === 'WB') return V17.roleMult.FB;
+      if (lbl === 'ST') return V17.roleMult.ST;
+      if (lbl === 'CAM' || lbl === 'AM') return V17.roleMult.AM;
+      return V17.roleMult.CM;
+    }
+    // 0 = fresh (stamina >= 70), 1 = empty (stamina 0)
+    function fatigueLevel(p) {
+      const st = p && typeof p.stamina === 'number' ? p.stamina : 100;
+      return 1 - Math.max(0, Math.min(1, st / V17.fatigue.from));
+    }
+    function fatigueSpeedMult(p) { return 1 - V17.fatigue.speedLoss * fatigueLevel(p); }
+    function fatigueAccuracyMult(p) { return 1 + V17.fatigue.accuracy * fatigueLevel(p); }
+    // Timed 3:00 mode compresses 90 minutes into 180 s, so stamina runs 600/180 = 3.33x faster
+    // per real second there. First-to-5 treats 600 s as 90 minutes.
+    function staminaPace() { return gameState.mode === 'timed3' ? (600 / 180) : 1; }
+    function currentMatchMinute() {
+      if (gameState.mode === 'timed3') {
+        const elapsed = 180 - gameState.clock + (gameState.goldenGoal ? (gameState.goldenGoalTime || 0) : 0);
+        return Math.max(0, elapsed) * 0.5;
+      }
+      return Math.max(0, gameState.matchElapsed || 0) * 0.15;
+    }
+
+    // -------- Bench (separate from `players`, so the sim, AI, ball and radar never see bench players)
+    let bench = { home: [], away: [] };
+    let _benchActors = [];
+    function refreshBenchActors() { _benchActors = bench.home.concat(bench.away); }
+    window.isoBench = { list: function () { return _benchActors; } };
+
+    function benchSpot(team, idx) {
+      const side = team === 'home' ? 1 : -1;
+      return { x: V17.benchX[idx] || 0, y: side * V17.benchY, facingX: 0, facingY: -side };
+    }
+    function makeBenchPlayer(def, team, idx) {
+      const spot = benchSpot(team, idx);
+      return {
+        id: def.id, team, role: def.role === 'gk' ? 'gk' : 'outfield',
+        position: def.label, positionLabel: def.label, benchLabel: def.label, naturalGroup: def.group, group: def.group,
+        slot: 10 + idx, number: def.number, name: def.name,
+        x: spot.x, y: spot.y, vx: 0, vy: 0, facingX: spot.facingX, facingY: spot.facingY,
+        stamina: 100, sprintLocked: false, staminaRate: 0, sprintActive: false, runSpeedRef: 200,
+        animPhase: idx * 1.3 + (team === 'home' ? 0.4 : 2.2),
+        kickTimer: 0, kickMaxTimer: 0.3, kickPower: 0.5, kickCurve: 0,
+        skillTimer: 0, skillCooldown: 0, skillType: null,
+        slideTimer: 0, slideCooldown: 0, tackleCooldown: 0, runTimer: 0, slideHit: false, jockeying: false,
+        diveTimer: 0, diveDirY: 0, gkHoldTimer: 0, gkReactTimer: 0, stumbleTimer: 0, cornerAttackTimer: 0,
+        aiThinkTimer: 0, aiTargetX: spot.x, aiTargetY: spot.y, aiWeaveDir: 1, aiPresser: false, aiPressSprint: false, aiMarkId: null, oneTwoTimer: 0,
+        bench: true, benchIdx: idx, used: false, onPitch: false, subbedOff: false, subbedOn: false
+      };
+    }
+    function createBench(limit) {
+      bench = { home: [], away: [] };
+      const n = limit || V17.benchSize;
+      for (const team of ['home', 'away']) {
+        const defs = (V17.benchDefs[team] || []).slice(0, n);
+        for (let i = 0; i < defs.length; i++) bench[team].push(makeBenchPlayer(defs[i], team, i));
+      }
+      refreshBenchActors();
+    }
+    function setBenchSpot(bp, team, idx) {
+      const spot = benchSpot(team, idx);
+      bp.x = spot.x; bp.y = spot.y; bp.vx = 0; bp.vy = 0; bp.facingX = spot.facingX; bp.facingY = spot.facingY;
+      bp.benchIdx = idx;
+    }
+    function resetSubsState() {
+      gameState.subs = {
+        home: { used: 0, max: isBotTeam('home') ? V17.botMaxSubs : V17.humanMaxSubs, history: [], offIds: [] },
+        away: { used: 0, max: V17.botMaxSubs, history: [], offIds: [] }
+      };
+      gameState.subNotice = { text: '', tag: '', team: null, timer: 0 };
+      gameState.matchElapsed = 0;
+      gameState.goldenGoalTime = 0;
+      botSubTimer = 0;
+    }
+
+    // -------- Substitutions
+    function subBlockReason(team) {
+      if (!gameState.subs || !gameState.subs[team]) return 'NO MATCH IN PROGRESS';
+      if (gameState.phase === 'restart') return 'NOT DURING A RESTART';
+      if (gameState.phase === 'menu') return 'START THE MATCH FIRST';
+      if (gameState.phase === 'gameover') return 'MATCH IS OVER';
+      if (gameState.phase !== 'playing') return 'WAIT FOR PLAY TO RESUME';
+      if (gameState.subs[team].used >= gameState.subs[team].max) return 'NO SUBS LEFT';
+      return '';
+    }
+    function showSubNotice(team, off, incoming) {
+      const offName = off.name || NAMES[off.id] || off.id;
+      const onName = incoming.name || NAMES[incoming.id] || incoming.id;
+      const st = gameState.subs[team];
+      gameState.subNotice = {
+        text: `SUB: ${offName} off, ${onName} on`,
+        tag: `${team === 'home' ? 'HOME' : 'AWAY'} SUB ${st.used}/${st.max}`,
+        team, timer: 4.0
+      };
+      spawnPopup(incoming.x, incoming.y, 62, 'SUB ON', '#38bdf8', 1.0);
+    }
+    function substitutePlayer(team, offId, benchId, opts = {}) {
+      const st = gameState.subs && gameState.subs[team];
+      if (!st) return { ok: false, reason: 'NO MATCH IN PROGRESS' };
+      if (gameState.phase !== 'playing') return { ok: false, reason: subBlockReason(team) || 'NOT NOW' };
+      if (st.used >= st.max) return { ok: false, reason: 'NO SUBS LEFT' };
+      const offIdx = players.findIndex(p => p.id === offId && p.team === team);
+      if (offIdx < 0) return { ok: false, reason: 'PLAYER NOT ON PITCH' };
+      const bIdx = bench[team].findIndex(b => b.id === benchId);
+      if (bIdx < 0) return { ok: false, reason: 'PLAYER NOT ON BENCH' };
+      const incoming = bench[team][bIdx];
+      if (incoming.used || incoming.onPitch) return { ok: false, reason: 'PLAYER CANNOT RETURN' };
+      const off = players[offIdx];
+      // The replacement takes the outgoing player's spot, role and formation slot.
+      incoming.slot = off.slot; incoming.role = off.role; incoming.position = off.position;
+      incoming.positionLabel = off.positionLabel || slotLabelOf(off);
+      incoming.x = off.x; incoming.y = off.y; incoming.vx = off.vx; incoming.vy = off.vy;
+      incoming.facingX = off.facingX; incoming.facingY = off.facingY;
+      incoming.animPhase = off.animPhase;
+      incoming.stamina = 100;
+      incoming.sprintLocked = false; incoming.staminaRate = 0; incoming.sprintActive = false; incoming.sprintGate = 0; incoming.sprintOpen = false;
+      incoming.stumbleTimer = 0; incoming.slideTimer = 0; incoming.slideCooldown = 0; incoming.tackleCooldown = 0;
+      incoming.skillTimer = 0; incoming.skillCooldown = 0; incoming.skillType = null;
+      incoming.kickTimer = 0; incoming.kickPower = 0.5; incoming.runTimer = 0; incoming.oneTwoTimer = 0; incoming.jockeying = false;
+      incoming.diveTimer = 0; incoming.diveDirY = 0; incoming.gkHoldTimer = 0; incoming.gkReactTimer = 0;
+      incoming.aiThinkTimer = 0.08 + Math.random() * 0.22; incoming.aiPresser = false; incoming.aiPressSprint = false; incoming.aiMarkId = null;
+      incoming.aiTargetX = incoming.x; incoming.aiTargetY = incoming.y;
+      incoming.bench = false; incoming.onPitch = true; incoming.used = false; incoming.subbedOff = false; incoming.subbedOn = true;
+      // Outgoing player leaves the pitch and sits on the bench; he cannot come back.
+      off.bench = true; off.onPitch = false; off.used = true; off.subbedOff = true;
+      off.vx = 0; off.vy = 0; off.slideTimer = 0; off.stumbleTimer = 0; off.jockeying = false; off.sprintActive = false;
+      off.benchLabel = off.positionLabel || slotLabelOf(off);
+      off.slot = -1;
+      players[offIdx] = incoming;
+      bench[team][bIdx] = off;
+      setBenchSpot(off, team, bIdx);
+      refreshBenchActors();
+      // Ball, control and restart references move to the replacement.
+      if (ball.owner === off) ball.owner = incoming;
+      if (ball.lastTouchPlayerId === off.id) ball.lastTouchPlayerId = incoming.id;
+      if (ball.restartNoTouchPlayerId === off.id) ball.restartNoTouchPlayerId = incoming.id;
+      if (lastPassInfo) {
+        if (lastPassInfo.fromId === off.id) lastPassInfo.fromId = incoming.id;
+        if (lastPassInfo.targetId === off.id) lastPassInfo.targetId = incoming.id;
+        if (lastPassInfo.receiverId === off.id) lastPassInfo.receiverId = incoming.id;
+      }
+      if (offsideState.flaggedIds) {
+        for (let i = 0; i < offsideState.flaggedIds.length; i++) if (offsideState.flaggedIds[i] === off.id) offsideState.flaggedIds[i] = incoming.id;
+      }
+      if (offsideState.receiverId === off.id) offsideState.receiverId = incoming.id;
+      if (restartState.takerId === off.id) restartState.takerId = incoming.id;
+      if (restartState.keeperId === off.id) restartState.keeperId = incoming.id;
+      if (controlledPlayer === off) controlledPlayer = incoming;
+      // Replay frames are indexed by player array position; drop old frames so a sub never replays on the wrong body.
+      if (replay && replay.frames && replay.frames.length) replay.frames = [];
+      st.used++;
+      st.offIds.push(off.id);
+      st.history.push({
+        offId: off.id, offName: off.name || NAMES[off.id] || off.id,
+        onId: incoming.id, onName: incoming.name || NAMES[incoming.id] || incoming.id,
+        minute: Math.floor(currentMatchMinute()), bot: !!opts.bot
+      });
+      showSubNotice(team, off, incoming);
+      return { ok: true, off: off.id, on: incoming.id, used: st.used, left: st.max - st.used };
+    }
+
+    // -------- Bot substitutions
+    let botSubTimer = 0;
+    function isBotTeam(team) {
+      if (team === 'away') return true;
+      return !!(window.ISO_V17 && window.ISO_V17.botHome);
+    }
+    function updateBotSubs(dt) {
+      if (gameState.phase !== 'playing') return;
+      botSubTimer -= dt;
+      if (botSubTimer > 0) return;
+      botSubTimer = V17.botCheckEvery;
+      for (const team of ['home', 'away']) {
+        if (!isBotTeam(team)) continue;
+        const st = gameState.subs && gameState.subs[team];
+        if (!st || st.used >= st.max) continue;
+        const minute = currentMatchMinute();
+        let threshold = V17.botLowStamina;
+        if (minute >= V17.botLateMinute) threshold = V17.botLateStamina;
+        else if (minute >= V17.botMinuteMark) threshold = V17.botMinuteStamina;
+        const avail = bench[team].filter(b => !b.used && !b.onPitch);
+        if (!avail.length) continue;
+        // Bots only make role-for-role subs: pick the most tired player whose role group still has
+        // a bench player available. If none is available the tired player stays on.
+        let cand = null, pick = null;
+        for (const p of players) {
+          if (p.team !== team) continue;
+          if (p === ball.owner) continue;
+          if (p.stamina >= threshold) continue;
+          const exact = avail.find(b => b.group === roleGroupOf(p));
+          if (exact && (!cand || p.stamina < cand.stamina)) { cand = p; pick = exact; }
+        }
+        if (!cand || !pick) continue;
+        substitutePlayer(team, cand.id, pick.id, { bot: true });
+      }
+    }
+
+    // -------- Stamina update (one model for human and bots)
+    function updateAllStamina(dt) {
+      const pace = staminaPace();
+      const D = V17.drain;
+      for (const p of players) {
+        const spd = Math.hypot(p.vx, p.vy);
+        const ref = p.runSpeedRef || 200;
+        let rate;
+        if (p.sprintActive && spd > ref * 0.35) rate = D.sprint;
+        else if (spd > ref * 0.90) rate = D.hardRun;
+        else if (spd > ref * 0.40) rate = D.run;
+        else if (spd > ref * 0.10) rate = -D.walkRegen;
+        else rate = -D.standRegen;
+        if (p === controlledPlayer && (shotCharge.active || passCharge.active)) {
+          const pw = shotCharge.active ? shotCharge.power : passCharge.power;
+          rate += D.charge * Math.max(0.25, pw);
+        }
+        // V18: remember the REAL net change per second (+ = recovering, - = draining) so the HUD never lies.
+        const before = p.stamina;
+        if (rate > 0) p.stamina = Math.max(0, p.stamina - rate * roleMultOf(p) * pace * dt);
+        else p.stamina = Math.min(100, p.stamina - rate * pace * dt);
+        p.staminaRate = dt > 0 ? (p.stamina - before) / dt : 0;
+        if (p.stamina <= 10) p.sprintLocked = true;
+        else if (p.stamina >= 18) p.sprintLocked = false;   // V18: clears at 18 % even while Shift is still held
+      }
+    }
+    function recoverAllStamina(dt) {
+      const gain = V17.drain.stoppageRegen * staminaPace() * dt;
+      for (const p of players) {
+        const before = p.stamina;
+        p.stamina = Math.min(100, p.stamina + gain);
+        p.staminaRate = dt > 0 ? (p.stamina - before) / dt : 0;
+      }
+    }
+
+    // -------- Subs panel state (pause menu -> Subs)
+    let subsSel = { offId: null, benchId: null };
+    let subsMsgText = '';
+    let subsMsgCls = 'subs-msg';
+    function subsPanelOpen() {
+      const el = document.getElementById('subsPanel');
+      return !!(el && el.classList.contains('open'));
+    }
+    function staminaColor(st) { return st < 25 ? '#fb7185' : (st < 50 ? '#fbbf24' : '#34d399'); }
+    function openSubsPanel() {
+      if (subBlockReason('home')) { refreshSetupUI(); return; }
+      subsSel = { offId: null, benchId: null };
+      subsMsgText = ''; subsMsgCls = 'subs-msg';
+      const el = document.getElementById('subsPanel');
+      if (!el) return;
+      el.classList.add('open');
+      el.setAttribute('aria-hidden', 'false');
+      renderSubsPanel();
+    }
+    function closeSubsPanel() {
+      const el = document.getElementById('subsPanel');
+      if (!el) return;
+      el.classList.remove('open');
+      el.setAttribute('aria-hidden', 'true');
+    }
+    function renderSubsPanel() {
+      const st = gameState.subs && gameState.subs.home;
+      const onList = document.getElementById('subsOnList');
+      const benchList = document.getElementById('subsBenchList');
+      const info = document.getElementById('subsPanelInfo');
+      const msg = document.getElementById('subsMsg');
+      const pick = document.getElementById('subsPick');
+      const confirmBtn = document.getElementById('confirmSubBtn');
+      if (!st || !onList || !benchList) return;
+      const left = Math.max(0, st.max - st.used);
+      info.textContent = `HOME SUBS LEFT ${left} OF ${st.max}`;
+      const reason = subBlockReason('home');
+      const homePlayers = players.filter(p => p.team === 'home');
+      homePlayers.sort((a, b) => (a.role === 'gk' ? -1 : a.slot) - (b.role === 'gk' ? -1 : b.slot));
+      let html = '';
+      for (const p of homePlayers) {
+        const stv = Math.round(p.stamina);
+        const lbl = slotLabelOf(p);
+        const sel = subsSel.offId === p.id ? ' sel' : '';
+        const isCtrl = p === controlledPlayer ? ' (YOU)' : '';
+        html += `<button type="button" class="sub-row${sel}" data-sub-off="${p.id}"><span class="sub-num">${p.number}</span><span class="sub-name">${p.name || NAMES[p.id] || p.id}${isCtrl}</span><span class="sub-pos${lbl === 'GK' ? ' gk' : ''}">${lbl}</span><span class="sub-stam"><span class="sub-stam-track"><span class="sub-stam-fill" style="width:${stv}%;background:${staminaColor(stv)}"></span></span><span class="sub-stam-txt">${stv}%</span></span></button>`;
+      }
+      onList.innerHTML = html;
+      let bhtml = '';
+      for (const b of bench.home) {
+        const used = !!(b.used || b.onPitch);
+        const lbl = b.benchLabel || b.positionLabel || b.position || '';
+        const sel = subsSel.benchId === b.id && !used ? ' sel' : '';
+        const stv = Math.round(b.stamina);
+        const stamHtml = used
+          ? '<span class="sub-stam-txt" style="flex:1 1 auto;text-align:left">USED</span>'
+          : `<span class="sub-stam-track"><span class="sub-stam-fill" style="width:${stv}%;background:${staminaColor(stv)}"></span></span><span class="sub-stam-txt">${stv}%</span>`;
+        bhtml += `<button type="button" class="sub-row${sel}${used ? ' used' : ''}" data-sub-bench="${b.id}" ${used ? 'disabled' : ''}><span class="sub-num">${b.number}</span><span class="sub-name">${b.name || NAMES[b.id] || b.id}</span><span class="sub-pos${lbl === 'GK' ? ' gk' : ''}">${lbl}</span><span class="sub-stam">${stamHtml}</span></button>`;
+      }
+      benchList.innerHTML = bhtml;
+      const offP = subsSel.offId ? players.find(p => p.id === subsSel.offId && p.team === 'home') : null;
+      const onB = subsSel.benchId ? bench.home.find(b => b.id === subsSel.benchId && !b.used && !b.onPitch) : null;
+      if (offP && onB) pick.textContent = `${offP.name || NAMES[offP.id] || offP.id} (${slotLabelOf(offP)}) OFF  >  ${onB.name || NAMES[onB.id] || onB.id} (${onB.benchLabel || onB.positionLabel || ''}) ON`;
+      else if (offP) pick.textContent = `${offP.name || NAMES[offP.id] || offP.id} SELECTED - NOW PICK A BENCH PLAYER`;
+      else if (onB) pick.textContent = `${onB.name || NAMES[onB.id] || onB.id} SELECTED - NOW PICK A PLAYER ON THE PITCH`;
+      else pick.textContent = 'SELECT A PLAYER ON THE PITCH AND A PLAYER ON THE BENCH';
+      confirmBtn.disabled = !(offP && onB) || !!reason;
+      if (reason) { msg.textContent = reason; msg.className = 'subs-msg warn'; }
+      else { msg.textContent = subsMsgText; msg.className = subsMsgCls; }
+    }
+
+    // V17 hooks for V18 (team select & tactics) and tests
+    window.ISO_V17 = {
+      version: 'V18',
+      config: V17,
+      botHome: false,
+      getPlayers: function () { return players; },
+      getBench: function (team) { return bench[team] || []; },
+      getSubs: function (team) { return gameState.subs ? gameState.subs[team] : null; },
+      substitute: function (team, offId, benchId) { return substitutePlayer(team, offId, benchId); },
+      canSub: function (team) { return !subBlockReason(team); },
+      blockReason: subBlockReason,
+      roleGroupOf: roleGroupOf,
+      slotLabelOf: slotLabelOf,
+      roleMultOf: roleMultOf,
+      matchMinute: currentMatchMinute,
+      staminaPace: staminaPace,
+      fatigueSpeedMult: fatigueSpeedMult,
+      fatigueAccuracyMult: fatigueAccuracyMult,
+      setBenchDefs: function (team, defs) { V17.benchDefs[team] = defs; createBench(Math.max(V17.benchSize, (defs || []).length)); },
+      setRoleLabels: function (labels) { Object.assign(V17.slotLabels, labels || {}); for (const p of players) p.positionLabel = slotLabelOf(p); },
+      formation: FORMATION,
+      applyHalftimeRecovery: function (amount) { const a = amount == null ? 15 : amount; for (const p of players) p.stamina = Math.min(100, p.stamina + a); },
+      openSubsPanel: openSubsPanel,
+      closeSubsPanel: closeSubsPanel,
+      renderSubsPanel: renderSubsPanel
+    };
+    window.ISO_V18 = window.ISO_V17; // V18: same hooks object (V19 team select & tactics build on it)
     let lastPassInfo = null;
     function resolvePassOnPickup(p) {
       if (!lastPassInfo || lastPassInfo.resolved) return;
@@ -938,6 +1450,7 @@
         facingY: 0,
         stamina: 100,
         sprintLocked: false,
+        staminaRate: 0,
         animPhase,
         kickTimer: 0,
         kickMaxTimer: 0.3,
@@ -963,7 +1476,14 @@
         aiPresser: false,
         aiPressSprint: false,
         aiMarkId: null,
-        oneTwoTimer: 0
+        oneTwoTimer: 0,
+        sprintActive: false,
+        runSpeedRef: 200,
+        positionLabel: '',
+        naturalGroup: '',
+        onPitch: true,
+        bench: false,
+        used: false
       });
 
       // Home team: 1 GK + 7 outfield (3-2-1-1)
@@ -982,8 +1502,14 @@
         players.push(makePlayer(`away_${idx + 1}`, 'away', 'outfield', f.number, x, y, -1, 2.1 + idx * 0.7, f.position, idx));
       });
 
+      for (const p of players) {
+        p.positionLabel = slotLabelOf(p);
+        p.naturalGroup = roleGroupOf(p);
+        p.onPitch = true;
+        p.bench = false;
+      }
       applyDisciplineOnCreate();
-      controlledPlayer = players.find(p => p.id === 'home_1')
+      controlledPlayer = players.find(p => p.team === 'home' && p.role === 'outfield' && p.slot === 0)
         || players.find(p => p.team === 'home' && p.role === 'outfield')
         || players.find(p => p.team === 'home')
         || players[0];
@@ -991,7 +1517,15 @@
 
 
     function resetPositionsForKickoff(kickoffTeam = 'home') {
-      createPlayers();
+      // V17: a fresh lineup is built only for a new match. After a goal the same players keep their
+      // stamina, cards and substitutions; only positions and transient state are reset.
+      if (gameState.__freshLineup || !players.length) {
+        gameState.__freshLineup = false;
+        createPlayers();
+        createBench();
+      } else {
+        resetPlayersForKickoff();
+      }
 
       const mk = (p) => p.team === 'home' ? 1 : -1;
       for (const p of players) {
@@ -1052,10 +1586,26 @@
       clearOffsideState();
       for (const p of players) { p.cornerAttackTimer = 0; }
       resetRefereeForKickoff(kickoffTeam);
-      controlledPlayer = players.find(p => p.id === 'home_1')
+      controlledPlayer = players.find(p => p.team === 'home' && p.role === 'outfield' && p.slot === 0)
         || players.find(p => p.team === 'home' && p.role === 'outfield')
         || players.find(p => p.team === 'home')
         || players[0];
+    }
+
+    // V17: reset transient state for kickoff without touching stamina, cards or substitutions.
+    function resetPlayersForKickoff() {
+      for (const p of players) {
+        p.vx = 0; p.vy = 0;
+        p.stumbleTimer = 0; p.slideTimer = 0; p.slideCooldown = 0; p.tackleCooldown = 0;
+        p.skillTimer = 0; p.skillCooldown = 0; p.skillType = null;
+        p.kickTimer = 0; p.kickMaxTimer = 0.3; p.kickPower = 0.5;
+        p.runTimer = 0; p.oneTwoTimer = 0; p.slideHit = false; p.jockeying = false;
+        p.diveTimer = 0; p.diveDirY = 0; p.gkHoldTimer = 0; p.gkReactTimer = 0;
+        p.cornerAttackTimer = 0; p.aiPresser = false; p.aiPressSprint = false; p.aiMarkId = null;
+        p.sprintActive = false; p.sprintGate = 0; p.sprintOpen = false;
+        p.aiThinkTimer = 0.08 + Math.random() * 0.22;
+        p.aiWeaveDir = p.team === 'home' ? 1 : -1;
+      }
     }
 
 
@@ -1074,6 +1624,12 @@
       lastPassInfo = null;
       gameState.discipline = { home: {}, away: {} };
       gameState.refDecision = { text: '', hint: '', card: null, team: null, timer: 0 };
+      // V17: new match = new bench, fresh substitution counters, fresh lineup
+      resetSubsState();
+      gameState.__freshLineup = true;
+      closeSubsPanel();
+      subsSel = { offId: null, benchId: null };
+      subsMsgText = ''; subsMsgCls = 'subs-msg';
       clearRestartState();
       clearOffsideState();
       particles = [];
@@ -1459,15 +2015,23 @@
         }
       }
 
-      // AI pass accuracy error: wider on Easy, tight on Hard. Human passes stay exact.
+      // AI pass accuracy error: wider on Easy, tight on Hard. V17: tired passers are slightly less accurate.
+      const passFatigue = fatigueLevel(passer);
       if (isAI && diff.aiPassError > 0) {
-        const err = (Math.random() - 0.5) * 2 * diff.aiPassError;
+        const err = (Math.random() - 0.5) * 2 * diff.aiPassError * (1 + V17.fatigue.accuracy * passFatigue);
         const c = Math.cos(err), s = Math.sin(err);
         const ex = dirX * c - dirY * s;
         const ey = dirX * s + dirY * c;
         dirX = ex; dirY = ey;
         const spErr = diff.aiPassError > 0.1 ? 0.14 : 0.04;
         passSpeed *= 1 - spErr + Math.random() * spErr * 2;
+      } else if (!isAI && passFatigue > 0.001) {
+        // V17: tired human passes stray slightly (up to ~6 degrees at zero stamina)
+        const err = (Math.random() - 0.5) * 2 * 0.11 * passFatigue;
+        const c = Math.cos(err), s = Math.sin(err);
+        const ex = dirX * c - dirY * s;
+        const ey = dirX * s + dirY * c;
+        dirX = ex; dirY = ey;
       }
 
       registerOffsideCheck(passer, target, through);
@@ -1517,7 +2081,7 @@
         const hitGoalRoll = Math.random() < diff.aiShotGoalRate;
 
         if (hitGoalRoll) {
-          const jitter = (Math.random() - 0.5) * diff.aiShotAimJitter;
+          const jitter = (Math.random() - 0.5) * diff.aiShotAimJitter * fatigueAccuracyMult(shooter);
           aimY = Math.max(-PITCH.goalHalfWid + 12, Math.min(PITCH.goalHalfWid - 12, cornerTargetY + jitter));
           clampedPower = Math.max(0.38, Math.min(0.95, clampedPower));
         } else {
@@ -1535,6 +2099,10 @@
       } else {
         aimY = shooter.y + shooter.facingY * Math.abs(targetGoalX - shooter.x) * 0.68;
       }
+
+      // V17: tired shooters are slightly less accurate (up to ~26 units off target at zero stamina)
+      const shotFatigue = fatigueLevel(shooter);
+      if (shotFatigue > 0.001) aimY += (Math.random() - 0.5) * 2 * 26 * shotFatigue;
 
       const dx = targetGoalX - ball.x;
       const dy = aimY - ball.y;
@@ -1606,6 +2174,8 @@
       tackler.slideTimer = 0.34;
       tackler.slideHit = false;
       tackler.slideCooldown = 0.85;
+      // V17: sliding costs stamina (scaled by role)
+      tackler.stamina = Math.max(0, tackler.stamina - V17.drain.slideCost * roleMultOf(tackler));
       tackler.vx = fx * 385;
       tackler.vy = fy * 385;
       sfx.playTackle();
@@ -1618,6 +2188,8 @@
       const diff = difficultyForTeam(t.team);
       t.tackleCooldown = isHuman ? 0.7 : diff.aiTackleCooldown;
       t.kickTimer = t.kickMaxTimer = 0.26;
+      // V17: a standing tackle costs a little stamina (scaled by role)
+      t.stamina = Math.max(0, t.stamina - V17.drain.tackleCost * roleMultOf(t));
       const o = ball.owner;
       if (!o || o.team === t.team || o.role === 'gk' || o.skillTimer > 0) return;
       const d = Math.hypot(ball.x - t.x, ball.y - t.y);
@@ -1630,6 +2202,8 @@
         successChance = diff.aiTackleSkill + (facing > 0.5 ? 0.10 : -0.22) + (t.jockeying ? 0.05 : 0);
         successChance = Math.max(0.12, Math.min(0.95, successChance));
       }
+      // V17: tired tacklers win the ball slightly less often
+      successChance *= 1 - V17.fatigue.tackle * fatigueLevel(t);
       if (Math.random() < successChance) {
         notifyTouch(t);
         resolveOffsideOnTouch(t);
@@ -1798,6 +2372,8 @@
       const p = controlledPlayer;
       if (!p) return;
       p.jockeying = false;
+      p.sprintActive = false;
+      p.runSpeedRef = 215;
 
       if ((p.stumbleTimer || 0) > 0) {
         p.stumbleTimer = Math.max(0, p.stumbleTimer - dt);
@@ -1834,30 +2410,23 @@
       const worldMove = getCameraBasisMove(rawX, rawY);
       const wantsSprint = keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || touchInput.sprint;
 
-      // Sprint cannot start or continue below 10% stamina
+      // Sprint cannot start or continue below 10% stamina.
+      // V18: the lock clears at 18 % even while Shift is still held, so a player who keeps Shift down does not
+      // stay locked with a full-looking bar (V17 needed a Shift release and looked like a broken sprint bar).
       if (p.stamina <= 10) {
         p.sprintLocked = true;
-      } else if (p.stamina >= 18 && !wantsSprint) {
+      } else if (p.stamina >= 18) {
         p.sprintLocked = false;
       }
 
       const isSprinting = wantsSprint && !p.sprintLocked && p.stamina >= 10 && worldMove.mag > 0.1;
-
-      if (isSprinting) {
-        p.stamina = Math.max(0, p.stamina - dt * 21);
-        if (p.stamina <= 10) p.sprintLocked = true;
-      } else {
-        const regenRate = worldMove.mag > 0.1 ? 8.5 : 15;
-        p.stamina = Math.min(100, p.stamina + dt * regenRate);
-        if (p.sprintLocked && p.stamina >= 10) {
-          p.sprintLocked = false;
-        }
-      }
+      // V17: stamina drain / recovery is applied once per frame in updateAllStamina (same model for human and bots).
+      p.sprintActive = isSprinting;
 
       p.jockeying = keysDown.has('KeyZ') && ball.owner !== p && (!ball.owner || ball.owner.team !== p.team);
       const baseMaxSpeed = (isSprinting ? 292 : 215) * (p.jockeying ? 0.72 : 1);
       const skillBoost = p.skillTimer > 0 ? 1.15 : 1.0;
-      const maxSpeed = baseMaxSpeed * skillBoost;
+      const maxSpeed = baseMaxSpeed * skillBoost * fatigueSpeedMult(p);
 
       const desiredVx = worldMove.x * maxSpeed * worldMove.mag;
       const desiredVy = worldMove.y * maxSpeed * worldMove.mag;
@@ -1897,6 +2466,7 @@
       const diff = difficultyForTeam(p.team);
       const diffName = difficultyNameForTeam(p.team);
       const isHard = diffName === 'hard';
+      p.sprintActive = false;
 
       if ((p.stumbleTimer || 0) > 0) {
         p.stumbleTimer = Math.max(0, p.stumbleTimer - dt);
@@ -2525,15 +3095,19 @@
         }
       }
 
-      if (wantSprint && p.stamina > 10) {
-        p.stamina = Math.max(0, p.stamina - dt * 16);
-      } else {
-        p.stamina = Math.min(100, p.stamina + dt * 12);
+      // V17: tired bots sprint less. Below 40 stamina they only sprint in short bursts.
+      if (wantSprint && p.stamina < 40) {
+        p.sprintGate = (p.sprintGate || 0) - dt;
+        if (p.sprintGate <= 0) { p.sprintGate = 0.9; p.sprintOpen = !p.sprintOpen; }
+        if (!p.sprintOpen) wantSprint = false;
       }
+      const sprinting = !!(wantSprint && p.stamina > 10);
+      p.sprintActive = sprinting;
 
       const defFloor = DEFEND_SPEED_FLOOR[diffName] || 0.9;
       const speedMult = defending ? Math.max(diff.aiSpeedMult, defFloor) : diff.aiSpeedMult;
-      const maxSpeed = (wantSprint && p.stamina > 10 ? 255 : 196) * speedMult;
+      p.runSpeedRef = 196 * speedMult;
+      const maxSpeed = (sprinting ? 255 : 196) * speedMult * fatigueSpeedMult(p);
       const dx = targetX - p.x;
       const dy = targetY - p.y;
       const dist = Math.hypot(dx, dy);
@@ -3022,6 +3596,7 @@
 
     function finishMatch() {
       gameState.phase = 'gameover';
+      closeSubsPanel();
       sfx.playWhistle(true);
 
       const homeWon = gameState.score.home > gameState.score.away;
@@ -3405,10 +3980,15 @@
       const dx = wx - P.cx, dy = wy - P.cy, dz = wz - P.cz;
       const rawZ = dx * P.fx + dy * P.fy + dz * P.fz;
       const cz = rawZ > 1.5 ? rawZ : 1.5;
-      const scale = P.focal / cz < 8.5 ? P.focal / cz : 8.5;
+      const rawScale = P.focal / cz;
+      const scale = rawScale < 8.5 ? rawScale : 8.5;
       out.x = P.hw + (dx * P.rx + dy * P.ry) * scale + P.sx;
       out.y = P.hy - (dx * P.ux + dy * P.uy + dz * P.uz) * scale + P.sy;
-      out.s = scale; out.d = cz; out.v = rawZ > 1.0;
+      out.s = scale; out.d = cz;
+      // V18 BUG FIX (stray lines): points closer to the camera than the 8.5x scale clamp are marked NOT visible.
+      // V17 kept them visible at the clamped scale, so a near point joined to a normal point in the same path
+      // drew a long stray line/chord across the screen when the camera swung near the goal frame or a marking.
+      out.v = rawZ > 1.0 && rawScale <= 8.5;
       return out;
     }
     // scratch points (never allocated inside the frame loop)
@@ -3671,8 +4251,9 @@
       for (let f = 0; f < V16_FLOODS.length; f++) {
         const fl = V16_FLOODS[f];
         const base = pjOut(_pa, fl.x, fl.y, 0);
-        if (base.d < 160) continue;
+        if (!base.v || base.d < 160) continue;
         const top = pjOut(_pb, fl.x, fl.y, fl.H);
+        if (!top.v) continue;   // V18: never draw a floodlight pole to a point behind / too close to the camera
         const k = top.s;
         ctx.strokeStyle = '#475569'; ctx.lineWidth = Math.max(2, 13 * k);
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
@@ -3709,7 +4290,7 @@
         const wx = (i === 0 || i === 1 ? -1 : 1) * HL * 0.5;
         const wy = (i === 0 || i === 2) ? -HW * 0.5 : HW * 0.5;
         const c = pjOut(_pa, wx, wy, 0);
-        if (c.d < 90) continue;
+        if (!c.v || c.d < 90) continue;   // V18: skip light pools whose centre is too close to the camera
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.scale(c.s, 0.5 * c.s);
@@ -4849,34 +5430,10 @@
 
       const ui = (isoOn && window.isoUI) ? window.isoUI : ctx;
       if (ui !== ctx) ui.clearRect(0, 0, viewState.width, viewState.height);
-      // V15: brief offside line at the moment of the pass
-      if (gameState.offsideEnabled !== false && offsideState.active && offsideState.displayTimer > 0) {
-        ui.save();
-        ui.strokeStyle = 'rgba(250, 204, 21, 0.95)';
-        ui.lineWidth = 3;
-        ui.setLineDash([12, 8]);
-        ui.beginPath();
-        let lineStarted = false;
-        for (let i = 0; i <= 40; i++) {
-          const wy = -PITCH.halfWid + (PITCH.halfWid * 2) * (i / 40);
-          const pt = worldToIso(offsideState.lineX, wy, 1.5);
-          if (!pt.visible) { lineStarted = false; continue; }
-          if (!lineStarted) { ui.moveTo(pt.x, pt.y); lineStarted = true; } else ui.lineTo(pt.x, pt.y);
-        }
-        ui.stroke();
-        ui.setLineDash([]);
-        const lbl = worldToIso(offsideState.lineX, -PITCH.halfWid * 0.55, 4);
-        if (lbl.visible) {
-          ui.font = '800 14px "Barlow Condensed", sans-serif';
-          ui.textAlign = 'center';
-          ui.lineWidth = 4;
-          ui.strokeStyle = 'rgba(5,10,18,0.9)';
-          ui.strokeText('OFFSIDE LINE', lbl.x, lbl.y - 10);
-          ui.fillStyle = '#fde047';
-          ui.fillText('OFFSIDE LINE', lbl.x, lbl.y - 10);
-        }
-        ui.restore();
-      }
+      // V18 BUG FIX (random line in the middle of the field): the V15 dashed "offside line" has been removed.
+      // It was drawn across the whole pitch (on top of the players) for a moment whenever a pass was made near
+      // the offside line, at random places in the middle of the field, and looked like a glitch line.
+      // Offside is still judged the same way; the call still shows the referee HUD and the OFFSIDE! popup.
       for (const pop of floatingPopups) {
         const iso = worldToIso(pop.x, pop.y, pop.z + 34);
         ui.globalAlpha = Math.max(0, Math.min(1, pop.life / (pop.maxLife * 0.6)));
@@ -4906,6 +5463,43 @@
       }
       ui.fillStyle = _vigGrad; ui.fillRect(0, 0, w, h);
       drawRadar(ui);
+      // V18 BUG FIX (on-field stamina bars): every player on the pitch now has a stamina bar for the WHOLE match.
+      //   controlled player: wide bar with a white frame + the stamina % above it
+      //   all other players: compact bar
+      // All bars use the same colour tiers as the top-left HUD (green >= 50, yellow 25-49, red < 25) and the
+      // same 0-100 % scale. Drawn on the UI canvas (above the 3D players), after the vignette, so they stay crisp.
+      if (gameState.phase === 'playing' || gameState.phase === 'restart' || gameState.phase === 'goal_celebration') {
+        ui.save();
+        for (let i = 0; i < players.length; i++) {
+          const p = players[i];
+          if (!p) continue;
+          const top = worldToIso(p.x, p.y, 86);          // just above the head (players are ~80 units tall)
+          if (!top.visible || top.scaleFactor >= 8.4) continue;
+          const st01 = Math.max(0, Math.min(1, (p.stamina == null ? 100 : p.stamina) / 100));
+          const tierCol = st01 >= 0.5 ? '#34d399' : (st01 >= 0.25 ? '#fbbf24' : '#fb7185');
+          const sc = Math.max(0.85, Math.min(1.35, top.scaleFactor || 1));
+          if (p === controlledPlayer) {
+            const bw = Math.round(62 * sc), bh = Math.round(9 * sc);
+            const bx = Math.round(top.x - bw / 2), by = Math.round(top.y - 8 * sc - bh);
+            ui.fillStyle = 'rgba(2,6,18,0.88)'; ui.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+            ui.fillStyle = 'rgba(226,232,240,0.24)'; ui.fillRect(bx, by, bw, bh);
+            ui.fillStyle = tierCol; ui.fillRect(bx, by, Math.max(2, Math.round(bw * st01)), bh);
+            ui.strokeStyle = 'rgba(255,255,255,0.92)'; ui.lineWidth = 1.5; ui.strokeRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+            ui.font = '800 ' + Math.round(15 * sc) + 'px "Barlow Condensed", sans-serif';
+            ui.textAlign = 'center'; ui.textBaseline = 'alphabetic';
+            const txt = Math.round(st01 * 100) + '%';
+            ui.lineWidth = 3.5; ui.strokeStyle = 'rgba(3,7,15,0.95)'; ui.strokeText(txt, top.x, by - 6);
+            ui.fillStyle = tierCol; ui.fillText(txt, top.x, by - 6);
+          } else {
+            const bw = Math.round(34 * sc), bh = Math.round(5 * sc);
+            const bx = Math.round(top.x - bw / 2), by = Math.round(top.y - 4 * sc - bh);
+            ui.fillStyle = 'rgba(2,6,18,0.8)'; ui.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+            ui.fillStyle = 'rgba(226,232,240,0.22)'; ui.fillRect(bx, by, bw, bh);
+            ui.fillStyle = tierCol; ui.fillRect(bx, by, Math.max(2, Math.round(bw * st01)), bh);
+          }
+        }
+        ui.restore();
+      }
       if (gameState.phase === 'replay') {
         ui.fillStyle = '#05070c'; ui.fillRect(0, 0, w, h * 0.09); ui.fillRect(0, h * 0.91, w, h * 0.09);
         ui.font = '700 22px "Barlow Condensed", sans-serif'; ui.textAlign = 'left'; ui.fillStyle = '#fff';
@@ -4971,15 +5565,24 @@
       _hudText('clockText', clockTxt);
 
       _hudText('difficultyText', `AI: ${(gameState.difficulty || 'medium').toUpperCase()}`);
-      const stamVal = controlledPlayer ? Math.round(controlledPlayer.stamina) : 100;
+      // V18 BUG FIX (sprint bar errors): the label now reports what the stamina is really doing.
+      // V17 said RECOVERING as soon as the sprint lock was on, even while the value was still falling.
+      const stamNow = controlledPlayer ? Math.max(0, Math.min(100, controlledPlayer.stamina)) : 100;
+      const stamVal = Math.round(stamNow);
       const stamLocked = controlledPlayer ? controlledPlayer.sprintLocked : false;
+      const stamRate = controlledPlayer ? (controlledPlayer.staminaRate || 0) : 0; // real net change per second (+ = going up)
+      let stamLabel;
+      if (stamLocked) stamLabel = stamRate > 0.0005 ? 'RECOVERING' : 'EXHAUSTED';
+      else if (controlledPlayer && controlledPlayer.sprintActive) stamLabel = 'SPRINTING';
+      else if (stamRate > 0.0005 && stamNow < 99.5) stamLabel = 'RECOVERING';
+      else stamLabel = 'STAMINA';
 
-      _hudText('staminaText', stamLocked ? `RECOVERING ${stamVal}%` : `STAMINA ${stamVal}%`);
-      _hudClass('staminaText', `tabular-nums ${stamVal < 15 ? 'text-rose-400' : 'text-emerald-300'}`);
-      _hudStyle('staminaBar', 'width', `${Math.max(0, Math.min(100, stamVal))}%`);
-      _hudClass('staminaBar', stamVal < 15
-        ? 'h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-75'
-        : 'h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-75');
+      // V17: stamina bar colour shift green (>=50) -> yellow (25-49) -> red (<25)
+      const stamTier = stamVal < 25 ? 'red' : (stamVal < 50 ? 'yellow' : 'green');
+      _hudText('staminaText', `${stamLabel} ${stamVal}%`);
+      _hudClass('staminaText', `tabular-nums stam-${stamTier}`);
+      _hudStyle('staminaBar', 'width', `${stamNow.toFixed(1)}%`); // V18: smooth 0.1 % steps instead of jumping whole %
+      _hudClass('staminaBar', `h-full w-full stam-${stamTier}`);
 
       const showCharge = (controlledPlayer && ball.owner === controlledPlayer)
         ? (shotCharge.active ? shotCharge : (passCharge.active ? passCharge : null))
@@ -5053,6 +5656,15 @@
         } else {
           _hudCls('refCardIcon', 'hidden', true);
         }
+      }
+
+      // V17: substitution notice ("SUB: player off, player on")
+      const sn = gameState.subNotice;
+      const snOn = !!(sn && sn.timer > 0 && sn.text);
+      _hudCls('subNotice', 'show', snOn);
+      if (snOn) {
+        _hudText('subNoticeText', sn.text);
+        _hudText('subNoticeTag', sn.tag || 'SUB');
       }
     }
 
@@ -5165,6 +5777,17 @@
       const hasStartedMatch = gameState.phase !== 'menu' || gameState.score.home > 0 || gameState.score.away > 0;
       document.getElementById('closeMenuBtn').classList.toggle('hidden', !hasStartedMatch || gameState.phase === 'gameover');
       document.getElementById('startMatchBtn').textContent = hasStartedMatch && gameState.phase !== 'gameover' ? 'Continue Match' : 'Kick Off Match';
+
+      // V17: pause menu Subs section state
+      const subsInfoEl = document.getElementById('subsInfo');
+      const openSubsEl = document.getElementById('openSubsBtn');
+      if (subsInfoEl && openSubsEl) {
+        const st = gameState.subs && gameState.subs.home;
+        const left = st ? Math.max(0, st.max - st.used) : V17.humanMaxSubs;
+        const reason = subBlockReason('home');
+        subsInfoEl.textContent = reason ? `${reason} - SUBS LEFT ${left}` : `SUBS LEFT ${left} OF ${V17.humanMaxSubs} - OPEN SUBSTITUTIONS`;
+        openSubsEl.disabled = !!reason;
+      }
     }
 
     function togglePauseMenu(forceOpen = null) {
@@ -5181,6 +5804,7 @@
         updateHUD();
       } else {
         overlay.classList.add('hidden');
+        closeSubsPanel();
         if (gameState.phase === 'menu') {
           gameState.phase = 'playing';
         }
@@ -5209,6 +5833,7 @@
       sfx.unlock();
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (subsPanelOpen()) { closeSubsPanel(); refreshSetupUI(); return; }
         togglePauseMenu();
         return;
       }
@@ -5370,6 +5995,39 @@
 
     document.getElementById('menuBtn').addEventListener('click', () => {
       togglePauseMenu(true);
+    });
+
+    // V17: substitutions panel bindings
+    document.getElementById('openSubsBtn').addEventListener('click', () => { sfx.unlock(); openSubsPanel(); });
+    document.getElementById('closeSubsBtn').addEventListener('click', () => { closeSubsPanel(); refreshSetupUI(); });
+    document.getElementById('subsOnList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sub-off]');
+      if (!btn) return;
+      subsSel.offId = btn.dataset.subOff;
+      subsMsgText = ''; subsMsgCls = 'subs-msg';
+      renderSubsPanel();
+    });
+    document.getElementById('subsBenchList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sub-bench]');
+      if (!btn || btn.disabled) return;
+      subsSel.benchId = btn.dataset.subBench;
+      subsMsgText = ''; subsMsgCls = 'subs-msg';
+      renderSubsPanel();
+    });
+    document.getElementById('confirmSubBtn').addEventListener('click', () => {
+      const res = substitutePlayer('home', subsSel.offId, subsSel.benchId);
+      if (res.ok) {
+        const h = gameState.subs.home.history[gameState.subs.home.history.length - 1];
+        subsMsgText = `SUB: ${h.offName} off, ${h.onName} on`;
+        subsMsgCls = 'subs-msg ok';
+        subsSel = { offId: null, benchId: null };
+      } else {
+        subsMsgText = res.reason || 'SUB FAILED';
+        subsMsgCls = 'subs-msg warn';
+      }
+      renderSubsPanel();
+      refreshSetupUI();
+      updateHUD();
     });
 
     document.getElementById('openMenuFromEndBtn').addEventListener('click', () => {
@@ -6225,7 +6883,6 @@
         p.facingX /= fl; p.facingY /= fl;
       }
       p.jockeying = false;
-      p.stamina = Math.min(100, p.stamina + dt * 10);
     }
 
     function updateRestartTaker(p, dt, rs) {
@@ -6261,7 +6918,6 @@
         p.facingX /= f2; p.facingY /= f2;
       }
       p.jockeying = false;
-      p.stamina = Math.min(100, p.stamina + dt * 8);
     }
 
     function attackFx(rs) { return rs.team === 'home' ? 1 : -1; }
@@ -6358,6 +7014,8 @@
           updateRestartPlayer(p, simDt, rs);
         }
       }
+      // V17: everyone recovers stamina while waiting for the restart
+      recoverAllStamina(rawDt);
 
       // Penalty: all other players must stay outside the penalty area and 9.15 m from the spot.
       if (rs.type === 'penalty' && rs.state !== 'taken') {
@@ -6818,6 +7476,13 @@
 
       const simDt = dt * (SPEED_MULTIPLIERS[gameState.gameSpeed] || 1.0);
 
+      // V17: match clock for stamina pacing / bot subs, and the sub notice timer
+      if (gameState.phase === 'playing' || gameState.phase === 'restart' || gameState.phase === 'goal_celebration' || gameState.phase === 'replay') {
+        gameState.matchElapsed = (gameState.matchElapsed || 0) + dt;
+        if (gameState.goldenGoal) gameState.goldenGoalTime = (gameState.goldenGoalTime || 0) + dt;
+      }
+      if (gameState.subNotice && gameState.subNotice.timer > 0) gameState.subNotice.timer = Math.max(0, gameState.subNotice.timer - dt);
+
       if (gameState.bannerTimer > 0) gameState.bannerTimer = Math.max(0, gameState.bannerTimer - dt);
       if (gameState.shakeTime > 0) gameState.shakeTime = Math.max(0, gameState.shakeTime - dt);
       if (gameState.refDecision && gameState.refDecision.timer > 0) gameState.refDecision.timer = Math.max(0, gameState.refDecision.timer - dt);
@@ -6882,6 +7547,8 @@
             updateAIPlayer(p, simDt);
           }
         }
+        updateAllStamina(dt);
+        updateBotSubs(dt);
         updateBallPhysics(simDt);
         if (gameState.phase === 'playing') {
           updateOffsideTimers(simDt);
@@ -6892,6 +7559,7 @@
         updateOffsideTimers(simDt);
       } else if (gameState.phase === 'goal_celebration') {
         stepGoalCelebration(simDt);
+        recoverAllStamina(dt);
         updateBallPhysics(simDt);
         gameState.celebrationTimer = Math.max(0, gameState.celebrationTimer - dt);
         if (gameState.celebrationTimer === 0) {
@@ -6901,6 +7569,7 @@
         }
       } else if (gameState.phase === 'replay') {
         stepReplay(dt);
+        recoverAllStamina(dt);
       }
 
       if (gameState.phase === 'playing' || gameState.phase === 'goal_celebration') record(dt);
@@ -11628,7 +12297,8 @@ three/build/three.module.js:
           clip = null;
         }
       }
-      if (clip) setClip(rig, clip, opts);
+      // V18: a new rig (or the first clip after reset) gets its pose on the same frame instead of showing the T-pose for one frame
+      if (clip) { const v18FirstClip = !rig.current; setClip(rig, clip, opts); if (v18FirstClip) rig.mixer.update(0.00001); }
     }
 
     // procedural layer targets (V16: reuse one object per rig)
@@ -11902,6 +12572,23 @@ three/build/three.module.js:
         c.restore();
       }
     }
+    // V17: bench players cast shadows too
+    const benchShadowList = (window.isoBench && window.isoBench.list) ? window.isoBench.list() : null;
+    if (benchShadowList) {
+      for (let i = 0; i < benchShadowList.length; i++) {
+        const bp = benchShadowList[i];
+        const bIso = worldToIso(bp.x, bp.y, 0.5);
+        if (!bIso.visible) continue;
+        const bf = bIso.scaleFactor;
+        const brx = 25 * bf;
+        c.save();
+        c.translate(bIso.x + 3 * bf, bIso.y + 2 * bf);
+        c.scale(brx, 0.66 * brx);
+        c.fillStyle = _shadowGradN;
+        c.beginPath(); c.arc(0, 0, 1, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+    }
   }
 
   // ------------------------------------------------------------------ WebGL ball
@@ -11962,6 +12649,9 @@ three/build/three.module.js:
     actorsBuf.length = 0;
     for (let i = 0; i < players.length; i++) actorsBuf.push(players[i]);
     if (typeof referee !== 'undefined' && referee) actorsBuf.push(referee);
+    // V17: bench players stand by the touchline (they never join play)
+    const benchList = (window.isoBench && window.isoBench.list) ? window.isoBench.list() : null;
+    if (benchList) for (let i = 0; i < benchList.length; i++) actorsBuf.push(benchList[i]);
 
     const kitKeyBase = gameState.homeColorIdx + '/' + gameState.awayColorIdx;
     // Rig create / dispose order is the same as V15 (keeps the Math.random sequence identical).
