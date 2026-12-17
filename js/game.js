@@ -692,7 +692,7 @@
       { id: 'quick', name: 'Quick Match', tag: 'ONE MATCH', desc: 'Single match with your teams and tactics.', available: true },
       { id: 'tournament', name: 'Tournament', tag: '16-TEAM CUP', desc: 'Knockout cup. AI gets harder every round.', available: true },
       { id: 'practice', name: 'Practice', tag: 'FREE PLAY', desc: 'Very easy AI. No match end. Try passes and tactics.', available: true },
-      { id: 'online', name: 'Online', tag: 'COMING SOON', desc: 'Play online in V21.', available: false }
+      { id: 'online', name: 'Online', tag: '1v1 LIVE', desc: 'Play a real-time match vs a friend with a room code.', available: true }
     ];
     function validGameModeId(id) { return GAME_MODE_DEFS.some(m => m.id === id && m.available); }
     const V19Session = {
@@ -1068,6 +1068,7 @@
       if (restartState.takerId === off.id) restartState.takerId = incoming.id;
       if (restartState.keeperId === off.id) restartState.keeperId = incoming.id;
       if (controlledPlayer === off) controlledPlayer = incoming;
+      if (awayControlledPlayer === off) awayControlledPlayer = incoming;
       // Replay frames are indexed by player array position; drop old frames so a sub never replays on the wrong body.
       if (replay && replay.frames && replay.frames.length) replay.frames = [];
       st.used++;
@@ -1314,6 +1315,7 @@
     }
     let players = [];
     let controlledPlayer = null;
+    let awayControlledPlayer = null;
     let particles = [];
     let floatingPopups = [];
     let slideMarks = [];
@@ -1493,6 +1495,10 @@
         || players.find(p => p.team === 'home' && p.role === 'outfield')
         || players.find(p => p.team === 'home')
         || players[0];
+      awayControlledPlayer = players.find(p => p.team === 'away' && p.role === 'outfield' && p.slot === 0)
+        || players.find(p => p.team === 'away' && p.role === 'outfield')
+        || players.find(p => p.team === 'away')
+        || null;
     }
 
     // V17: reset transient state for kickoff without touching stamina, cards or substitutions.
@@ -1586,6 +1592,7 @@
       // Audio is unlocked by the user gesture handlers (buttons/keyboard). Never create an
       // AudioContext here, so a blocked/missing audio device cannot stop the countdown.
       try { sfx.playWhistle(false); } catch (err) {}   // whistle when the countdown starts
+      v21QueueEvent('whistleShort');
       updateCountdownUI();
       updateHUD();
     }
@@ -1598,6 +1605,7 @@
       for (const p of players) { p.vx = 0; p.vy = 0; p.staminaRate = 0; }
       ball.vx = 0; ball.vy = 0; ball.vz = 0;
       try { sfx.playWhistle(true); } catch (err) {}   // whistle when play begins
+      v21QueueEvent('whistleLong');
       updateCountdownUI();
       updateHUD();
     }
@@ -1727,6 +1735,7 @@
     }
 
     function switchControlledPlayer(preferredTarget = null) {
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('switch', {}); return; }
       const outfieldTeammates = players.filter(p => p.team === 'home' && p.role === 'outfield');
       if (!outfieldTeammates.length) return;
       if (preferredTarget && outfieldTeammates.includes(preferredTarget)) {
@@ -1741,9 +1750,10 @@
 
 
     function triggerSkillMove(p, skillType) {
-      if (p && p === controlledPlayer && ball.owner !== p) spawnPopup(p.x, p.y, 44, 'No ball', '#94a3b8', 0.5);
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('skill', { skillType: skillType }); return; }
+      if (p && v21IsHumanControlled(p) && ball.owner !== p) spawnPopup(p.x, p.y, 44, 'No ball', '#94a3b8', 0.5);
       if (!p || p.role !== 'outfield' || ball.owner !== p || p.skillTimer > 0 || (p.skillCooldown || 0) > 0 || p.stumbleTimer > 0 || p.slideTimer > 0) return;
-      if (p === controlledPlayer && dribbleState.skillCooldown > 0) return;
+      if (v21IsHumanControlled(p) && dribbleState.skillCooldown > 0) return;
 
       const fx = Math.hypot(p.facingX, p.facingY) > 0.05 ? p.facingX : (p.team === 'home' ? 1 : -1);
       const fy = Math.hypot(p.facingX, p.facingY) > 0.05 ? p.facingY : 0;
@@ -1761,7 +1771,7 @@
       }
       p.side = near && (near.x - p.x) * perpX + (near.y - p.y) * perpY > 0 ? -1 : 1;
       if (near && best < 70) near.stumbleTimer = 0.55;
-      if (p === controlledPlayer) dribbleState.skillCooldown = 0.45;
+      if (v21IsHumanControlled(p)) dribbleState.skillCooldown = 0.45;
 
       if (skillType !== 'rainbow_flick') {
         spawnPopup(p.x, p.y, 44, { roulette: 'Roulette', feint_cut: 'Feint cut', chop_drag: 'Chop' }[skillType], '#f8fafc', 0.6);
@@ -1848,12 +1858,13 @@
     }
 
     function performPass(passer, through = false, chargePower = 0) {
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('pass', { through: !!through, power: Number(chargePower) || 0 }); return; }
       if (!passer || ball.owner !== passer) return;
       if (gameState.phase === 'restart' && restartState.active) completeRestartTake();
       const chargeEff = passChargeEffect(chargePower);
 
       const diff = difficultyForTeam(passer.team);
-      const isAI = passer !== controlledPlayer;
+      const isAI = !v21IsHumanControlled(passer);
       const passAccMult = teamPassAccMult(passer.team);
       const passPowerMult = teamPassPowerMult(passer.team);
       const passingStat = teamStatValue(passer.team, 'passing');
@@ -2046,11 +2057,14 @@
 
       if (passer === controlledPlayer && target) {
         switchControlledPlayer(target);
+      } else if (v21IsOnlineHost() && passer === awayControlledPlayer && target && target.team === 'away' && players.includes(target)) {
+        awayControlledPlayer = target;
       }
     }
 
 
     function performShot(shooter, rawPower = 0.65) {
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('shot', { power: Number(rawPower) || 0.65 }); return; }
       if (!shooter || ball.owner !== shooter) return;
       if (gameState.phase === 'restart' && restartState.active) completeRestartTake();
       const diff = difficultyForTeam(shooter.team);
@@ -2062,7 +2076,7 @@
       const targetGoalX = shooter.team === 'home' ? PITCH.halfLen : -PITCH.halfLen;
       let aimY = 0;
 
-      if (shooter !== controlledPlayer) {
+      if (!v21IsHumanControlled(shooter)) {
         const oppGk = players.find(pl => pl.team !== shooter.team && pl.role === 'gk');
         const gkY = oppGk ? oppGk.y : 0;
         const openSideSign = gkY >= 0 ? -1 : 1;
@@ -2108,7 +2122,7 @@
       let curveSpin = lateralCutVel * 1.35 + shooter.facingY * 145 * clampedPower + meta.turnInertia * 195;
 
       // Hard AI bots favor high-percentage curled shots toward the far post in the attacking third
-      if (shooter !== controlledPlayer && isHard && Math.abs(shooter.x) > PITCH.halfLen * 0.34) {
+      if (!v21IsHumanControlled(shooter) && isHard && Math.abs(shooter.x) > PITCH.halfLen * 0.34) {
         const oppGk = players.find(pl => pl.team !== shooter.team && pl.role === 'gk');
         const farPostY = oppGk && oppGk.y >= 0 ? -(PITCH.goalHalfWid - 14) : (PITCH.goalHalfWid - 14);
         const farPostDiff = farPostY - shooter.y;
@@ -2158,6 +2172,7 @@
 
 
     function performSlideTackle(tackler) {
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('slide', {}); return; }
       if (!tackler || tackler.role !== 'outfield' || tackler.slideCooldown > 0 || tackler.slideTimer > 0 || tackler.stumbleTimer > 0) return;
       const fx = Math.hypot(tackler.facingX, tackler.facingY) > 0.05 ? tackler.facingX : (tackler.team === 'home' ? 1 : -1);
       const fy = Math.hypot(tackler.facingX, tackler.facingY) > 0.05 ? tackler.facingY : 0;
@@ -2174,8 +2189,9 @@
     }
 
     function performStandTackle(t) {
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('tackle', {}); return; }
       if (!t || t.role !== 'outfield' || t.tackleCooldown > 0 || t.slideTimer > 0 || t.stumbleTimer > 0) return;
-      const isHuman = t === controlledPlayer;
+      const isHuman = v21IsHumanControlled(t);
       const diff = difficultyForTeam(t.team);
       t.tackleCooldown = isHuman ? 0.7 : diff.aiTackleCooldown;
       t.kickTimer = t.kickMaxTimer = 0.26;
@@ -2361,9 +2377,24 @@
       }
     }
 
-    function updateHumanPlayer(dt) {
-      const p = controlledPlayer;
+    function readLocalHumanInput() {
+      let rawX = 0;
+      let rawY = 0;
+      if (keysDown.has('ArrowLeft') || keysDown.has('KeyA')) rawX -= 1;
+      if (keysDown.has('ArrowRight') || keysDown.has('KeyD')) rawX += 1;
+      if (keysDown.has('ArrowUp') || keysDown.has('KeyW')) rawY -= 1;
+      if (keysDown.has('ArrowDown') || keysDown.has('KeyS')) rawY += 1;
+      if (touchInput.active) { rawX = touchInput.dx; rawY = touchInput.dy; }
+      return {
+        rawX: rawX, rawY: rawY,
+        sprint: keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || touchInput.sprint,
+        jockey: keysDown.has('KeyZ')
+      };
+    }
+
+    function updateHumanPlayerWithInput(p, input, dt) {
       if (!p) return;
+      input = input || {};
       p.jockeying = false;
       p.sprintActive = false;
       const humanPaceMult = teamPaceMult(p.team);
@@ -2389,20 +2420,10 @@
 
       if (runSkill(p, dt)) return;
 
-      let rawX = 0;
-      let rawY = 0;
-      if (keysDown.has('ArrowLeft') || keysDown.has('KeyA')) rawX -= 1;
-      if (keysDown.has('ArrowRight') || keysDown.has('KeyD')) rawX += 1;
-      if (keysDown.has('ArrowUp') || keysDown.has('KeyW')) rawY -= 1;
-      if (keysDown.has('ArrowDown') || keysDown.has('KeyS')) rawY += 1;
-
-      if (touchInput.active) {
-        rawX = touchInput.dx;
-        rawY = touchInput.dy;
-      }
-
+      const rawX = Number(input.rawX) || 0;
+      const rawY = Number(input.rawY) || 0;
       const worldMove = getCameraBasisMove(rawX, rawY);
-      const wantsSprint = keysDown.has('ShiftLeft') || keysDown.has('ShiftRight') || touchInput.sprint;
+      const wantsSprint = !!input.sprint;
 
       // Sprint cannot start or continue below 10% stamina.
       // V18: the lock clears at 18 % even while Shift is still held, so a player who keeps Shift down does not
@@ -2417,7 +2438,7 @@
       // V17: stamina drain / recovery is applied once per frame in updateAllStamina (same model for human and bots).
       p.sprintActive = isSprinting;
 
-      p.jockeying = keysDown.has('KeyZ') && ball.owner !== p && (!ball.owner || ball.owner.team !== p.team);
+      p.jockeying = !!input.jockey && ball.owner !== p && (!ball.owner || ball.owner.team !== p.team);
       const baseMaxSpeed = (isSprinting ? 292 : 215) * (p.jockeying ? 0.72 : 1) * humanPaceMult;
       const skillBoost = p.skillTimer > 0 ? 1.15 : 1.0;
       const maxSpeed = baseMaxSpeed * skillBoost * fatigueSpeedMult(p);
@@ -2454,6 +2475,15 @@
         p.facingX = worldMove.x;
         p.facingY = worldMove.y;
       }
+    }
+
+    function updateHumanPlayer(dt) {
+      updateHumanPlayerWithInput(controlledPlayer, readLocalHumanInput(), dt);
+    }
+
+    function updateAwayHumanPlayer(dt) {
+      if (!v21IsOnlineHost() || !awayControlledPlayer) return;
+      updateHumanPlayerWithInput(awayControlledPlayer, Net.remoteInput, dt);
     }
 
     function updateAIPlayer(p, dt) {
@@ -2582,9 +2612,11 @@
             lastPassInfo = { team: p.team, fromId: p.id, targetId: bestTeammate ? bestTeammate.id : null, time: 0, resolved: false };
             sfx.playKick(0.65);
 
-            if (p.team === 'home' && bestTeammate) {
-              switchControlledPlayer(bestTeammate);
-            }
+                          if (p.team === 'home' && bestTeammate) {
+                switchControlledPlayer(bestTeammate);
+              } else if (v21IsOnlineHost() && p.team === 'away' && bestTeammate && bestTeammate.role === 'outfield') {
+                awayControlledPlayer = bestTeammate;
+              }
           } else if (bestTeammate) {
             const fl = Math.hypot(bestTeammate.x - p.x, bestTeammate.y - p.y) || 1;
             p.facingX = (bestTeammate.x - p.x) / fl;
@@ -3451,6 +3483,9 @@
                 if (p.team === 'home' && p !== controlledPlayer && !shotCharge.active) {
                   switchControlledPlayer(p);
                 }
+                if (v21IsOnlineHost() && p.team === 'away' && p.role === 'outfield' && p !== awayControlledPlayer) {
+                  awayControlledPlayer = p;
+                }
                 break;
               }
             }
@@ -3514,6 +3549,7 @@
         : CREW_COLORS[gameState.awayColorIdx];
 
       sfx.playGoal();
+      v21QueueEvent('goal');
       for (const c of [crew.primary, crew.trim, '#facc15', '#ffffff']) spawnParticles(ball.x * 0.85, ball.y, 70, c, 22, 240, 1.6);
       triggerShake(9, 0.28);
       spawnParticles(ball.x, ball.y, 18, crew.primary, 36, 210, 0.75);
@@ -3644,6 +3680,8 @@
         const pa = document.getElementById('playAgainBtn');
         if (pa) pa.textContent = 'Play Again';
       }
+      const endMenuBtn = document.getElementById('openMenuFromEndBtn');
+      if (endMenuBtn) endMenuBtn.textContent = gameState.gameMode === 'online' ? 'Back to Menu' : 'Settings';
       _hudCls('v20MatchTag', 'show', false);
 
       document.getElementById('gameoverOverlay').classList.remove('hidden');
@@ -5586,7 +5624,7 @@
       }
       _hudText('clockText', clockTxt);
 
-      _hudText('difficultyText', `AI: ${(gameState.difficulty || 'medium').toUpperCase()}`);
+      _hudText('difficultyText', gameState.gameMode === 'online' ? 'ONLINE 1v1' : `AI: ${(gameState.difficulty || 'medium').toUpperCase()}`);
       // V18 BUG FIX (sprint bar errors): the label now reports what the stamina is really doing.
       // V17 said RECOVERING as soon as the sprint lock was on, even while the value was still falling.
       const stamNow = controlledPlayer ? Math.max(0, Math.min(100, controlledPlayer.stamina)) : 100;
@@ -5697,6 +5735,8 @@
         } else if (gameState.gameMode === 'tournament' && V20Tournament && V20Tournament.rounds[V20Tournament.roundIndex]) {
           const rdef = V20Tournament.rounds[V20Tournament.roundIndex];
           v20Tag = `TOURNAMENT · ${rdef.name.toUpperCase()} · AI ${rdef.difficulty.toUpperCase()}`;
+        } else if (gameState.gameMode === 'online' && Net.inMatch) {
+          v20Tag = v21SignalBadgeText();
         }
       }
       _hudCls('v20MatchTag', 'show', !!v20Tag);
@@ -5893,57 +5933,80 @@
       const grid = document.getElementById('teamGrid');
       if (!grid) return;
       const cupMode = V19Session.gameMode === 'tournament';
+      const onlineMode = V19Session.gameMode === 'online';
+      const onlineSide = onlineMode ? v21OnlineLocalSide() : null;
       if (cupMode) teamSelectSide = 'home';
+      if (onlineMode) teamSelectSide = onlineSide;
       const home = teamOfSide('home'), away = teamOfSide('away');
       const activeId = teamSelectSide === 'home' ? V19Session.homeTeamId : V19Session.awayTeamId;
       const otherId = teamSelectSide === 'home' ? V19Session.awayTeamId : V19Session.homeTeamId;
       const homeTab = document.getElementById('teamSlotHome'), awayTab = document.getElementById('teamSlotAway');
-      if (homeTab) { homeTab.innerHTML = `<span class="v19-tab-role">HOME TEAM</span><span class="v19-tab-name">${home.name}</span>`; homeTab.classList.toggle('active', teamSelectSide === 'home'); }
+      if (homeTab) {
+        const role = onlineMode ? (onlineSide === 'home' ? 'HOME · YOU' : 'HOME · HOST') : 'HOME TEAM';
+        homeTab.innerHTML = `<span class="v19-tab-role">${role}</span><span class="v19-tab-name">${home.name}</span>`;
+        homeTab.classList.toggle('active', teamSelectSide === 'home');
+        if (onlineMode) { homeTab.disabled = onlineSide !== 'home'; homeTab.classList.toggle('locked', onlineSide !== 'home'); }
+      }
       if (awayTab) {
-        awayTab.innerHTML = cupMode
-          ? `<span class="v19-tab-role">AWAY · CUP DRAW</span><span class="v19-tab-name">${away.name}</span>`
-          : `<span class="v19-tab-role">AWAY TEAM</span><span class="v19-tab-name">${away.name}</span>`;
-        awayTab.classList.toggle('active', !cupMode && teamSelectSide === 'away');
-        awayTab.disabled = cupMode;
-        awayTab.classList.toggle('locked', cupMode);
+        let role = 'AWAY TEAM';
+        if (cupMode) role = 'AWAY · CUP DRAW';
+        else if (onlineMode) role = onlineSide === 'away' ? 'AWAY · YOU' : 'AWAY · GUEST';
+        awayTab.innerHTML = `<span class="v19-tab-role">${role}</span><span class="v19-tab-name">${away.name}</span>`;
+        const awayLocked = cupMode || (onlineMode && onlineSide !== 'away');
+        awayTab.classList.toggle('active', !awayLocked && teamSelectSide === 'away');
+        awayTab.disabled = awayLocked;
+        awayTab.classList.toggle('locked', awayLocked);
       }
       const randomBtn = document.getElementById('randomAwayBtn');
-      if (randomBtn) { randomBtn.disabled = cupMode; randomBtn.classList.toggle('hidden', cupMode); }
+      if (randomBtn) { randomBtn.disabled = cupMode || onlineMode; randomBtn.classList.toggle('hidden', cupMode || onlineMode); }
       grid.querySelectorAll('.v19-team-card').forEach(card => {
         const id = card.dataset.teamId;
         const sel = id === activeId;
+        const blocked = onlineMode && id === otherId;
         card.classList.toggle('selected', sel);
         card.classList.toggle('picked-other', id === otherId);
+        card.classList.toggle('locked', blocked);
+        card.disabled = blocked;
         card.setAttribute('aria-pressed', sel ? 'true' : 'false');
       });
       const detail = document.getElementById('teamDetail');
       const activeTeam = teamSelectSide === 'home' ? home : away;
       if (detail) {
         detail.innerHTML = `
-          <div class="v19-detail-role">${cupMode ? 'SELECTING YOUR CUP TEAM' : `SELECTING ${teamSelectSide.toUpperCase()} TEAM`}</div>
+          <div class="v19-detail-role">${cupMode ? 'SELECTING YOUR CUP TEAM' : (onlineMode ? `SELECTING YOUR ${teamSelectSide.toUpperCase()} TEAM` : `SELECTING ${teamSelectSide.toUpperCase()} TEAM`)}</div>
           <div class="v19-detail-head">${v19TeamBadgeHtml(activeTeam)}<div><div class="v19-detail-name">${activeTeam.name}</div><div class="v19-detail-kit">${v19KitChipsHtml(activeTeam)}<span>shirt · shorts · trim</span></div></div></div>
           <div class="v19-detail-stats">${v19StatRowsHtml(activeTeam, false)}</div>
-          <p class="v19-detail-note">${cupMode ? 'Knockout Cup: pick your home team. Opponents are drawn from the other teams each round. Pick your tactics next.' : 'Kit colours show on the 3D players and the HUD. Stats slightly change pace, shot power and accuracy, pass accuracy, tackle strength and stamina. Tap another team to change it. Picking a team already used on the other side swaps them.'}</p>`;
+          <p class="v19-detail-note">${cupMode ? 'Knockout Cup: pick your home team. Opponents are drawn from the other teams each round. Pick your tactics next.' : (onlineMode ? 'Online match: pick the team for your side. The other side is locked to your opponent. Your pick is sent to the host automatically.' : 'Kit colours show on the 3D players and the HUD. Stats slightly change pace, shot power and accuracy, pass accuracy, tackle strength and stamina. Tap another team to change it. Picking a team already used on the other side swaps them.')}</p>`;
       }
     }
     function refreshTacticsUI() {
       const formationGrid = document.getElementById('formationGrid');
       if (!formationGrid) return;
       const cupMode = V19Session.gameMode === 'tournament';
+      const onlineMode = V19Session.gameMode === 'online';
+      const onlineSide = onlineMode ? v21OnlineLocalSide() : null;
       if (cupMode) tacticsSide = 'home';
+      if (onlineMode) tacticsSide = onlineSide;
       const home = teamOfSide('home'), away = teamOfSide('away');
       const homeTab = document.getElementById('tacticsTabHome'), awayTab = document.getElementById('tacticsTabAway');
-      if (homeTab) { homeTab.innerHTML = `<span class="v19-tab-role">HOME · YOU</span><span class="v19-tab-name">${home.name}</span>`; homeTab.classList.toggle('active', tacticsSide === 'home'); }
+      if (homeTab) {
+        const role = onlineMode ? (onlineSide === 'home' ? 'HOME · YOU' : 'HOME · HOST') : 'HOME · YOU';
+        homeTab.innerHTML = `<span class="v19-tab-role">${role}</span><span class="v19-tab-name">${home.name}</span>`;
+        homeTab.classList.toggle('active', tacticsSide === 'home');
+        if (onlineMode) { homeTab.disabled = onlineSide !== 'home'; homeTab.classList.toggle('locked', onlineSide !== 'home'); }
+      }
       if (awayTab) {
-        awayTab.innerHTML = cupMode
-          ? `<span class="v19-tab-role">AWAY · CPU</span><span class="v19-tab-name">${away.name}</span>`
-          : `<span class="v19-tab-role">AWAY · OPPONENT</span><span class="v19-tab-name">${away.name}</span>`;
-        awayTab.classList.toggle('active', !cupMode && tacticsSide === 'away');
-        awayTab.disabled = cupMode;
-        awayTab.classList.toggle('locked', cupMode);
+        let role = 'AWAY · OPPONENT';
+        if (cupMode) role = 'AWAY · CPU';
+        else if (onlineMode) role = onlineSide === 'away' ? 'AWAY · YOU' : 'AWAY · GUEST';
+        awayTab.innerHTML = `<span class="v19-tab-role">${role}</span><span class="v19-tab-name">${away.name}</span>`;
+        const awayLocked = cupMode || (onlineMode && onlineSide !== 'away');
+        awayTab.classList.toggle('active', !awayLocked && tacticsSide === 'away');
+        awayTab.disabled = awayLocked;
+        awayTab.classList.toggle('locked', awayLocked);
       }
       const kickBtn = document.getElementById('tacticsKickOffBtn');
-      if (kickBtn) kickBtn.textContent = cupMode ? 'Start Tournament' : (V19Session.gameMode === 'practice' ? 'Start Practice' : 'Kick Off Match');
+      if (kickBtn) kickBtn.textContent = onlineMode ? 'Back to Lobby' : (cupMode ? 'Start Tournament' : (V19Session.gameMode === 'practice' ? 'Start Practice' : 'Kick Off Match'));
       const t = tacticsFor(tacticsSide);
       const activeTeam = tacticsSide === 'home' ? home : away;
       const f = FORMATIONS[t.formation] || FORMATIONS.f3211;
@@ -5995,6 +6058,7 @@
       refreshTeamSelectUI();
       updateHUD();
       menuNeedsDraw = true;
+      v21OnLocalPicksChanged(side);
       return true;
     }
     function randomOpponentTeam() {
@@ -6025,13 +6089,21 @@
       }
       refreshSetupUI();
       refreshTacticsUI();
+      v21OnLocalPicksChanged(side);
       return true;
     }
     function openTeamSelectOverlay() {
       if (hasStartedMatchNow()) return;
       if (isTournamentInProgress()) return;
+      if (V19Session.gameMode === 'online') {
+        if (!v21OnlineInRoom()) { v21OpenOnlineLobby(); return; }
+        teamSelectSide = v21OnlineLocalSide();
+        const lobbyEl = document.getElementById('onlineOverlay');
+        if (lobbyEl) { lobbyEl.classList.add('hidden'); lobbyEl.setAttribute('aria-hidden', 'true'); }
+      } else {
+        teamSelectSide = 'home';
+      }
       closeV19Overlays();
-      teamSelectSide = 'home';
       const el = document.getElementById('teamSelectOverlay');
       if (!el) return;
       el.classList.remove('hidden');
@@ -6041,8 +6113,15 @@
     function openTacticsOverlay(side) {
       if (hasStartedMatchNow()) return;
       if (isTournamentInProgress()) return;
+      if (V19Session.gameMode === 'online') {
+        if (!v21OnlineInRoom()) { v21OpenOnlineLobby(); return; }
+        tacticsSide = v21OnlineLocalSide();
+        const lobbyEl = document.getElementById('onlineOverlay');
+        if (lobbyEl) { lobbyEl.classList.add('hidden'); lobbyEl.setAttribute('aria-hidden', 'true'); }
+      } else {
+        tacticsSide = (V19Session.gameMode === 'tournament' || side !== 'away') ? 'home' : 'away';
+      }
       closeV19Overlays();
-      tacticsSide = (V19Session.gameMode === 'tournament' || side !== 'away') ? 'home' : 'away';
       const el = document.getElementById('tacticsOverlay');
       if (!el) return;
       el.classList.remove('hidden');
@@ -6051,24 +6130,30 @@
     }
     function bindV19UI() {
       const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+      const closePickOverlay = () => {
+        closeV19Overlays();
+        if (V19Session.gameMode === 'online' && v21OnlineInRoom() && !Net.inMatch) { v21OpenOnlineLobby(); return; }
+        refreshSetupUI();
+      };
       on('openTeamSelectBtn', () => { if (!hasStartedMatchNow() && !isTournamentInProgress()) { sfx.unlock(); openTeamSelectOverlay(); } });
       on('openTacticsBtn', () => { if (!hasStartedMatchNow() && !isTournamentInProgress()) { sfx.unlock(); openTacticsOverlay('home'); } });
-      on('teamSelectCloseBtn', () => { closeV19Overlays(); refreshSetupUI(); });
-      on('teamSelectBackBtn', () => { closeV19Overlays(); refreshSetupUI(); });
+      on('teamSelectCloseBtn', closePickOverlay);
+      on('teamSelectBackBtn', closePickOverlay);
       on('teamSelectNextBtn', () => { openTacticsOverlay('home'); });
-      on('randomAwayBtn', () => { if (V19Session.gameMode === 'tournament') return; sfx.unlock(); randomOpponentTeam(); refreshTeamSelectUI(); });
-      on('teamSlotHome', () => { teamSelectSide = 'home'; refreshTeamSelectUI(); });
-      on('teamSlotAway', () => { if (V19Session.gameMode === 'tournament') return; teamSelectSide = 'away'; refreshTeamSelectUI(); });
-      on('tacticsCloseBtn', () => { closeV19Overlays(); refreshSetupUI(); });
-      on('tacticsBackBtn', () => { closeV19Overlays(); refreshSetupUI(); });
+      on('randomAwayBtn', () => { if (V19Session.gameMode === 'tournament' || V19Session.gameMode === 'online') return; sfx.unlock(); randomOpponentTeam(); refreshTeamSelectUI(); });
+      on('teamSlotHome', () => { if (V19Session.gameMode === 'online' && v21OnlineLocalSide() !== 'home') return; teamSelectSide = 'home'; refreshTeamSelectUI(); });
+      on('teamSlotAway', () => { if (V19Session.gameMode === 'tournament' || V19Session.gameMode === 'online') return; teamSelectSide = 'away'; refreshTeamSelectUI(); });
+      on('tacticsCloseBtn', closePickOverlay);
+      on('tacticsBackBtn', closePickOverlay);
       on('tacticsTeamsBtn', () => { openTeamSelectOverlay(); });
       on('tacticsKickOffBtn', () => { sfx.unlock(); closeV19Overlays(); handleTacticsKickoff(); });
-      on('tacticsTabHome', () => { tacticsSide = 'home'; refreshTacticsUI(); });
-      on('tacticsTabAway', () => { if (V19Session.gameMode === 'tournament') return; tacticsSide = 'away'; refreshTacticsUI(); });
+      on('tacticsTabHome', () => { if (V19Session.gameMode === 'online' && v21OnlineLocalSide() !== 'home') return; tacticsSide = 'home'; refreshTacticsUI(); });
+      on('tacticsTabAway', () => { if (V19Session.gameMode === 'tournament' || V19Session.gameMode === 'online') return; tacticsSide = 'away'; refreshTacticsUI(); });
       const grid = document.getElementById('teamGrid');
       if (grid) grid.addEventListener('click', (e) => {
         const card = e.target.closest('.v19-team-card');
-        if (!card) return;
+        if (!card || card.disabled) return;
+        if (V19Session.gameMode === 'online' && card.classList.contains('locked')) return;
         if (teamSelectSide === 'away' && V19Session.gameMode === 'tournament') return;
         sfx.unlock();
         setTeamForSide(teamSelectSide, card.dataset.teamId);
@@ -6273,6 +6358,7 @@
     }
     function handleMainStartAction() {
       if (hasStartedMatchNow()) { togglePauseMenu(false); return; }
+      if (V19Session.gameMode === 'online') { closeV19Overlays(); v21OpenOnlineLobby(); return; }
       if (V19Session.gameMode === 'tournament') {
         if (isTournamentInProgress()) { closeV19Overlays(); openTournamentOverlay(); }
         else startTournament();
@@ -6283,6 +6369,7 @@
       resetMatch(true);
     }
     function handleTacticsKickoff() {
+      if (V19Session.gameMode === 'online') { closeV19Overlays(); v21OpenOnlineLobby(); return; }
       if (V19Session.gameMode === 'tournament') {
         if (isTournamentInProgress()) openTournamentOverlay();
         else startTournament();
@@ -6297,6 +6384,7 @@
       resetMatch(true);
     }
     function handlePlayAgainAction() {
+      if (v21IsOnlineActiveSession()) { v21OnlinePlayAgain(); return; }
       if (gameState.gameMode === 'tournament' && V20Tournament) {
         document.getElementById('gameoverOverlay').classList.add('hidden');
         if (V20Tournament.finished && V20Tournament.championId === V20Tournament.playerTeamId) openChampionOverlay();
@@ -6454,6 +6542,7 @@
         else if (V20Tournament && V20Tournament.finished && V19Session.gameMode === 'tournament') note.textContent = 'TOURNAMENT FINISHED · START A NEW CUP OR PICK ANOTHER MODE';
         else if (V19Session.gameMode === 'tournament') note.textContent = 'PICK YOUR TEAM AND TACTICS, THEN START THE CUP · AI RISES EACH ROUND';
         else if (V19Session.gameMode === 'practice') note.textContent = 'PRACTICE · VERY EASY AI · NO MATCH END · TRY PASSES AND TACTICS';
+        else if (V19Session.gameMode === 'online') note.textContent = 'ONLINE PLAY · 1v1 LIVE · CREATE OR JOIN A ROOM WITH A CODE';
         else note.textContent = 'QUICK MATCH · ONE MATCH WITH YOUR TEAMS AND TACTICS';
       }
     }
@@ -6525,6 +6614,7 @@
         const btn = e.target.closest('.v20-mode-card');
         if (!btn || btn.disabled) return;
         sfx.unlock();
+        if (btn.dataset.gameMode === 'online') { v21HandleModeCardClick(); return; }
         setGameMode(btn.dataset.gameMode);
       });
       on('tournamentCloseBtn', () => {
@@ -6692,6 +6782,7 @@
       const diffHintEl = document.getElementById('difficultyHint');
       if (diffHintEl) {
         if (V19Session.gameMode === 'practice') diffHintEl.textContent = 'Practice: very easy AI. Free play with no match end.';
+        else if (V19Session.gameMode === 'online') diffHintEl.textContent = 'Online: human opponent. AI controls the teammates on both sides.';
         else if (V19Session.gameMode === 'tournament' && isTournamentInProgress()) {
           const rd = V20Tournament.rounds[V20Tournament.roundIndex];
           diffHintEl.textContent = `${rd.name}: AI ${rd.difficulty.toUpperCase()}. Win to advance in the cup.`;
@@ -6705,6 +6796,7 @@
       if (startBtnEl) {
         let startLabel = 'Kick Off Match';
         if (hasStartedMatch && gameState.phase !== 'gameover') startLabel = 'Continue Match';
+        else if (V19Session.gameMode === 'online') startLabel = 'Open Online Lobby';
         else if (V19Session.gameMode === 'practice') startLabel = 'Start Practice';
         else if (V19Session.gameMode === 'tournament') {
           if (isTournamentInProgress()) startLabel = 'Cup Bracket';
@@ -6742,6 +6834,8 @@
             noteEl.textContent = hasStartedMatch
               ? `PRACTICE · ${pickTxt}`
               : `PRACTICE · ${pickTxt} · VERY EASY AI · NO MATCH END`;
+          } else if (V19Session.gameMode === 'online') {
+            noteEl.textContent = hasStartedMatch ? `ONLINE · ${pickTxt}` : `ONLINE PLAY · ${pickTxt} · 1v1 LIVE`;
           } else {
             noteEl.textContent = hasStartedMatch ? `IN PLAY · ${pickTxt} · TEAMS AND TACTICS LOCK AT KICKOFF` : `YOUR TACTICS · ${pickTxt}`;
           }
@@ -6762,6 +6856,10 @@
     }
 
     function togglePauseMenu(forceOpen = null) {
+      if (Net.inMatch && !Net.disconnected && (Net.role === 'host' || Net.role === 'guest')) {
+        v21ToggleOnlinePause();
+        return;
+      }
       const overlay = document.getElementById('setupOverlay');
       if (gameState.phase === 'gameover') return;
       const shouldOpen = forceOpen !== null ? forceOpen : overlay.classList.contains('hidden');
@@ -6810,11 +6908,14 @@
       sfx.unlock();
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (v21HandleOnlineEscape()) return;
         if (isV19OverlayOpen()) { closeV19Overlays(); refreshSetupUI(); return; }
         if (subsPanelOpen()) { closeSubsPanel(); refreshSetupUI(); return; }
         togglePauseMenu();
         return;
       }
+
+      if (v21OnlineInputBlocked()) { keysDown.delete(e.code); return; }
 
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code) && document.getElementById('setupOverlay').classList.contains('hidden')) {
         e.preventDefault();
@@ -6854,13 +6955,17 @@
         } else if (e.code === 'KeyR') {
           if (ball.owner === controlledPlayer) startPassCharge(true);
         } else if (e.code === 'KeyF') {
-          const mates = players.filter(m => m.team === 'home' && m.role === 'outfield' && m !== controlledPlayer && !(m.stumbleTimer > 0) && !(m.slideTimer > 0));
-          if (mates.length && ball.owner === controlledPlayer) {
-            const runScore = (m) => m.x + (m.position === 'FWD' ? 320 : m.position === 'AM' ? 180 : m.position === 'MID' ? 60 : 0);
-            mates.sort((a, b) => runScore(b) - runScore(a));
-            const mate = mates[0];
-            mate.runTimer = 2.2;
-            spawnPopup(mate.x, mate.y, 44, 'Run', '#f8fafc', 0.6);
+          if (v21IsOnlineGuestMatch()) {
+            v21GuestSendAction('run', {});
+          } else {
+            const mates = players.filter(m => m.team === 'home' && m.role === 'outfield' && m !== controlledPlayer && !(m.stumbleTimer > 0) && !(m.slideTimer > 0));
+            if (mates.length && ball.owner === controlledPlayer) {
+              const runScore = (m) => m.x + (m.position === 'FWD' ? 320 : m.position === 'AM' ? 180 : m.position === 'MID' ? 60 : 0);
+              mates.sort((a, b) => runScore(b) - runScore(a));
+              const mate = mates[0];
+              mate.runTimer = 2.2;
+              spawnPopup(mate.x, mate.y, 44, 'Run', '#f8fafc', 0.6);
+            }
           }
         } else if (e.code === 'KeyJ') {
           triggerSkillMove(controlledPlayer, 'roulette');
@@ -7004,6 +7109,7 @@
     });
 
     document.getElementById('openMenuFromEndBtn').addEventListener('click', () => {
+      if (v21IsOnlineActiveSession()) { v21OnlineExitToMenu(); return; }
       document.getElementById('gameoverOverlay').classList.add('hidden');
       resetMatch(false);
       refreshV20UI();
@@ -7082,7 +7188,7 @@
         lastButtonTouchAt = performance.now();
         if (passCharge.active && passCharge.through === through && controlledPlayer) {
           releasePassCharge();
-        } else if (!through && gameState.phase === 'restart' && restartState.active && restartState.state === 'ready' && restartState.team === 'home') {
+        } else if (!through && gameState.phase === 'restart' && restartState.active && restartState.state === 'ready' && restartState.team === v21LocalTeam() && controlledPlayer && controlledPlayer.id === restartState.takerId) {
           takeRestartNow('pass');
         } else if (!through && gameState.phase === 'playing' && controlledPlayer && ball.owner !== controlledPlayer) {
           switchControlledPlayer();
@@ -7112,7 +7218,7 @@
     document.getElementById('touchShoot').addEventListener('touchstart', (e) => {
       e.preventDefault();
       sfx.unlock();
-      if (gameState.phase === 'restart' && restartState.active && restartState.state === 'ready' && restartState.team === 'home' &&
+      if (gameState.phase === 'restart' && restartState.active && restartState.state === 'ready' && restartState.team === v21LocalTeam() &&
           controlledPlayer && controlledPlayer.id === restartState.takerId &&
           (restartState.type === 'throw_in' || restartState.type === 'corner' || restartState.type === 'goal_kick')) {
         takeRestartNow('alt');
@@ -7251,6 +7357,11 @@
         } else {
           controlledPlayer = players.find(q => q.team === 'home' && q.role === 'outfield') || null;
         }
+      }
+      if (awayControlledPlayer === p) {
+        const mates = players.filter(q => q.team === 'away' && q.role === 'outfield');
+        mates.sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y));
+        awayControlledPlayer = mates[0] || players.find(q => q.team === 'away') || null;
       }
       if (restartState.takerId === p.id) restartState.takerId = null;
       if (restartState.keeperId === p.id) restartState.keeperId = null;
@@ -7579,6 +7690,7 @@
       if (type === 'free_kick') computeFreeKickWall(rs);
 
       if (team === 'home' && taker && controlledPlayer) controlledPlayer = taker;
+      if (v21IsOnlineHost() && team === 'away' && taker && awayControlledPlayer) awayControlledPlayer = taker;
 
       const teamName = team === 'home' ? 'HOME' : 'AWAY';
       const labels = {
@@ -7943,12 +8055,13 @@
         rs.takerId = next.id;
         rs.takerSpot = restartTakerSpot(rs);
         if (rs.team === 'home' && controlledPlayer) controlledPlayer = next;
+        if (v21IsOnlineHost() && rs.team === 'away' && awayControlledPlayer) awayControlledPlayer = next;
         tk = next;
       }
 
       const distTaker = Math.hypot(rs.takerSpot.x - tk.x, rs.takerSpot.y - tk.y);
       const minSetup = rs.type === 'penalty' ? 0.85 : rs.type === 'throw_in' ? 0.25 : 0.5;
-      const isHumanTaker = !!(controlledPlayer && tk && controlledPlayer === tk && rs.team === 'home');
+      const isHumanTaker = !!(tk && v21HumanTakerForTeam(rs.team) === tk);
 
       if (rs.state === 'setup') {
         rs.setupTimer += simDt;
@@ -7983,6 +8096,8 @@
           updateRestartTaker(p, simDt, rs);
         } else if (p === controlledPlayer) {
           updateHumanPlayer(simDt);
+        } else if (v21IsOnlineHost() && p === awayControlledPlayer) {
+          updateAwayHumanPlayer(simDt);
         } else if (p.id === rs.takerId) {
           updateRestartTaker(p, simDt, rs);
         } else {
@@ -8015,7 +8130,7 @@
     function handleRestartKeyDown(code) {
       const rs = restartState;
       if (!rs.active || gameState.phase !== 'restart' || rs.state !== 'ready') return;
-      if (rs.team !== 'home' || !controlledPlayer || controlledPlayer.id !== rs.takerId) return;
+      if (!controlledPlayer || controlledPlayer.id !== rs.takerId) return;
       if (rs.type === 'throw_in' || rs.type === 'corner' || rs.type === 'goal_kick') {
         if (code === 'KeyX' || code === 'Enter') takeRestartNow('pass');
         else if (code === 'Space') takeRestartNow('alt');
@@ -8034,11 +8149,12 @@
     }
 
     function takeRestartNow(mode) {
+      if (v21IsOnlineGuestMatch()) { v21GuestSendAction('restart', { mode: mode || 'pass' }); return; }
       const rs = restartState;
       if (!rs.active || gameState.phase !== 'restart' || rs.state !== 'ready') return;
-      if (rs.team !== 'home') return;
       const tk = players.find(p => p.id === rs.takerId);
       if (!tk) return;
+      if (v21HumanTakerForTeam(rs.team) !== tk) return;
       if (rs.type === 'throw_in') takeThrowIn(tk, mode);
       else if (rs.type === 'corner') takeCorner(tk);
       else if (rs.type === 'goal_kick') takeGoalKick(tk, mode === 'alt');
@@ -8060,7 +8176,7 @@
       const team = rs.team;
       const attackDir = team === 'home' ? 1 : -1;
       const diff = difficultyForTeam(team);
-      const isAI = taker !== controlledPlayer;
+      const isAI = !v21IsHumanControlled(taker);
       const mates = players.filter(p => p.team === team && p.role === 'outfield' && p !== taker);
       let target = null, best = -Infinity;
       for (const tm of mates) {
@@ -8126,6 +8242,9 @@
       if (controlledPlayer === taker) {
         if (target && target.team === 'home' && players.includes(target)) controlledPlayer = target;
         else switchControlledPlayer();
+      } else if (v21IsOnlineHost() && awayControlledPlayer === taker) {
+        if (target && target.team === 'away' && players.includes(target)) awayControlledPlayer = target;
+        else v21SwitchAwayControlledPlayer();
       }
     }
 
@@ -8135,7 +8254,7 @@
       const sideSign = Math.sign(rs.x) || (team === 'home' ? 1 : -1);
       const cornerSign = Math.sign(rs.y) || 1;
       const diff = difficultyForTeam(team);
-      const isAI = taker !== controlledPlayer;
+      const isAI = !v21IsHumanControlled(taker);
       let targetX = sideSign * (PITCH.halfLen - 300);
       let targetY = -cornerSign * 40;
       const attackers = players.filter(p => p.team === team && p.role === 'outfield' && p !== taker && (p.x * sideSign) > PITCH.halfLen - 640);
@@ -8184,14 +8303,17 @@
       }
       sfx.playKick(0.6);
       spawnPopup(taker.x, taker.y, 52, 'CORNER', '#38bdf8', 0.6);
-      if (controlledPlayer === taker) {
+      if (controlledPlayer === taker || (v21IsOnlineHost() && awayControlledPlayer === taker)) {
+        const isHomeTaker = controlledPlayer === taker;
+        const teamSide = isHomeTaker ? 'home' : 'away';
         let bestMate = null, bd = Infinity;
         for (const p of players) {
-          if (p.team !== 'home' || p.role !== 'outfield' || p === taker) continue;
+          if (p.team !== teamSide || p.role !== 'outfield' || p === taker) continue;
           const d = Math.hypot(p.x - targetX, p.y - targetY);
           if (d < bd) { bd = d; bestMate = p; }
         }
-        if (bestMate) controlledPlayer = bestMate; else switchControlledPlayer();
+        if (isHomeTaker) { if (bestMate) controlledPlayer = bestMate; else switchControlledPlayer(); }
+        else { if (bestMate) awayControlledPlayer = bestMate; else v21SwitchAwayControlledPlayer(); }
       }
     }
 
@@ -8210,7 +8332,7 @@
       const team = rs.team;
       const attackDir = team === 'home' ? 1 : -1;
       const diff = difficultyForTeam(team);
-      const isAI = taker !== controlledPlayer;
+      const isAI = !v21IsHumanControlled(taker);
       const mates = players.filter(p => p.team === team && p.role === 'outfield');
       let target = null, best = -Infinity;
       for (const tm of mates) {
@@ -8279,6 +8401,9 @@
       if (controlledPlayer === taker) {
         if (target && target.team === 'home' && players.includes(target)) controlledPlayer = target;
         else switchControlledPlayer();
+      } else if (v21IsOnlineHost() && awayControlledPlayer === taker) {
+        if (target && target.team === 'away' && players.includes(target)) awayControlledPlayer = target;
+        else v21SwitchAwayControlledPlayer();
       }
     }
 
@@ -8297,7 +8422,7 @@
       const enemyGoalX = attackDir * PITCH.halfLen;
       const distGoal = Math.hypot(enemyGoalX - rs.x, rs.y);
       const diff = difficultyForTeam(rs.team);
-      const isAI = taker !== controlledPlayer;
+      const isAI = !v21IsHumanControlled(taker);
       ball.owner = taker;
       ball.x = rs.x; ball.y = rs.y; ball.z = 0; ball.vx = 0; ball.vy = 0; ball.vz = 0;
       const gx = enemyGoalX - rs.x, gy = 0 - rs.y, gl = Math.hypot(gx, gy) || 1;
@@ -8393,9 +8518,10 @@
 
     function restartHintText(rs) {
       if (!rs || !rs.active) return '';
-      if (rs.team !== 'home') return 'OPPONENT BALL';
+      const localTeam = v21LocalTeam();
+      if (rs.team !== localTeam) return 'OPPONENT BALL';
       const humanTaker = controlledPlayer && controlledPlayer.id === rs.takerId;
-      if (!humanTaker) return 'HOME BALL';
+      if (!humanTaker) return localTeam === 'home' ? 'HOME BALL' : 'AWAY BALL';
       switch (rs.type) {
         case 'throw_in': return 'X THROW';
         case 'corner': return 'X CROSS';
@@ -8442,6 +8568,12 @@
     }
 
     function stepSimulation(dt) {
+      // V21 online: the guest renders host snapshots, and the host freezes while paused or disconnected.
+      if (Net.inMatch && Net.role === 'guest') { v21GuestStep(dt); return; }
+      if (Net.inMatch && Net.role === 'host' && (Net.disconnected || Net.matchPaused)) {
+        updateCameraTracking(dt);
+        return;
+      }
       const setupVisible = !document.getElementById('setupOverlay').classList.contains('hidden');
       if (setupVisible) {
         updateCameraTracking(dt);
@@ -8530,10 +8662,11 @@
         }
 
         updateHumanPlayer(simDt);
+        if (v21IsOnlineHost()) updateAwayHumanPlayer(simDt);
         for (const p of players) {
-          if (p !== controlledPlayer) {
-            updateAIPlayer(p, simDt);
-          }
+          if (p === controlledPlayer) continue;
+          if (v21IsOnlineHost() && p === awayControlledPlayer) continue;
+          updateAIPlayer(p, simDt);
         }
         updateAllStamina(dt);
         updateBotSubs(dt);
@@ -8603,6 +8736,7 @@
 
       const loopStart = performance.now();
       stepSimulation(dt);
+      v21NetTick(rawDt);
       const overlayPaused = !document.getElementById('setupOverlay').classList.contains('hidden')
         || !document.getElementById('gameoverOverlay').classList.contains('hidden');
       if (overlayPaused && !_prevOverlayPaused) menuNeedsDraw = true;
@@ -8628,10 +8762,12 @@
       loadV19Session();
       injectV19UI();
       injectV20UI();
+      injectV21UI();
       buildV19UI();
       buildV20UI();
       bindV19UI();
       bindV20UI();
+      bindV21UI();
       applySessionToGame({ clearOverrides: true });
       resizeCanvas();
       refreshTeamSelectUI();

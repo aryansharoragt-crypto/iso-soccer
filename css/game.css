@@ -325,3 +325,84 @@
       #v20MatchTag { top: 102px; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; font-size: 9px; }
     }
   
+    /* ===== V21: Online play lobby, waiting room, pause, disconnect ===== */
+    .v21-online-overlay, .v21-pause-overlay, .v21-disconnect-overlay {
+      position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center;
+      padding: 14px; overflow-y: auto; color: #f8fafc;
+      font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+      background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(8px);
+    }
+    .v21-online-overlay { z-index: 60; }
+    .v21-pause-overlay { z-index: 38; background: rgba(2, 6, 23, 0.72); }
+    .v21-disconnect-overlay { z-index: 65; background: rgba(2, 6, 23, 0.9); }
+    .v21-online-overlay.hidden, .v21-pause-overlay.hidden, .v21-disconnect-overlay.hidden,
+    .v21-online-view.hidden, .v21-pause-actions .hidden { display: none !important; }
+    .v21-online-panel {
+      width: 100%; max-width: 720px; margin: auto; padding: 20px 22px 16px;
+      border-radius: 4px; background: rgba(10, 14, 22, 0.97);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .v21-online-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .v21-conn {
+      display: flex; align-items: center; gap: 8px; margin: 12px 0 14px; padding: 7px 11px;
+      border-radius: 4px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.09);
+      font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #cbd5e1;
+    }
+    .v21-conn-dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; flex: 0 0 auto; }
+    .v21-conn-dot.ok { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, 0.8); }
+    .v21-conn-dot.wait { background: #fbbf24; box-shadow: 0 0 10px rgba(251, 191, 36, 0.7); }
+    .v21-conn-dot.bad { background: #fb7185; }
+    .v21-online-copy { margin: 0 0 14px; font-size: 14px; font-weight: 600; line-height: 1.45; color: #cbd5e1; }
+    .v21-online-create { width: 100%; padding: 14px 18px; font-size: 18px !important; margin-bottom: 12px; }
+    .v21-join-row { display: flex; gap: 10px; align-items: stretch; }
+    .v21-code-input {
+      flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 14px; border-radius: 4px;
+      border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(2, 6, 23, 0.9); color: #f8fafc;
+      font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 24px; font-weight: 900;
+      letter-spacing: 0.28em; text-transform: uppercase; text-align: center; outline: none;
+    }
+    .v21-code-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+    .v21-join-row .v19-btn { min-width: 132px; height: 48px; font-size: 16px !important; }
+    .v21-online-msg { min-height: 18px; margin-top: 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: #94a3b8; }
+    .v21-online-msg.error { color: #fb7185; }
+    .v21-online-msg.ok { color: #6ee7b7; }
+    .v21-online-help { margin-top: 8px; font-size: 11px; font-weight: 600; line-height: 1.45; letter-spacing: 0.03em; color: #64748b; }
+    .v21-room-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 4px; background: rgba(2, 6, 23, 0.72); border: 1px solid rgba(56, 189, 248, 0.25); }
+    .v21-room-label { font-size: 10px; font-weight: 900; letter-spacing: 0.2em; color: #7dd3fc; }
+    .v21-room-code { font-size: 38px; font-weight: 900; letter-spacing: 0.28em; line-height: 1.05; color: #fff; font-variant-numeric: tabular-nums; }
+    .v21-room-status { margin: 10px 0 12px; font-size: 14px; font-weight: 800; letter-spacing: 0.05em; color: #fde68a; text-transform: uppercase; }
+    .v21-online-sides { display: grid; grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+    .v21-online-side { padding: 10px 12px; border-radius: 4px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.1); min-width: 0; }
+    .v21-online-side.home { border-left: 3px solid #38bdf8; }
+    .v21-online-side.away { border-left: 3px solid #fb7185; }
+    .v21-online-vs { display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #64748b; }
+    .v21-side-role { font-size: 10px; font-weight: 900; letter-spacing: 0.12em; color: #7dd3fc; }
+    .v21-online-side.away .v21-side-role { color: #fda4af; }
+    .v21-side-team { margin-top: 3px; font-size: 20px; font-weight: 900; letter-spacing: 0.04em; color: #fff; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v21-side-tactics { margin-top: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: #94a3b8; line-height: 1.35; }
+    .v21-online-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+    .v21-online-actions .v19-btn { flex: 1 1 150px; }
+    .v21-online-startbox { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+    .v21-online-startbox .v19-btn { width: 100%; padding: 14px 18px; font-size: 18px !important; }
+    .v21-online-startbox .v19-btn:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.4); }
+    .v21-online-footnote { margin-top: 12px; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #64748b; text-transform: uppercase; }
+    .v21-pause-card {
+      width: 100%; max-width: 460px; margin: auto; padding: 22px 24px; text-align: center;
+      border-radius: 4px; background: rgba(10, 14, 22, 0.98); border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    }
+    .v21-pause-text { margin: 10px 0 6px; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; color: #cbd5e1; line-height: 1.4; }
+    .v21-pause-sub { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #94a3b8; }
+    .v21-pause-actions { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }
+    .v21-pause-actions .v19-btn { width: 100%; padding: 12px 16px; font-size: 15px !important; }
+    .v19-team-card.locked { opacity: 0.35; cursor: not-allowed; }
+    .v19-team-card.locked:hover { transform: none; }
+    @media (max-width: 620px) {
+      .v21-online-panel { padding: 16px 14px 12px; }
+      .v21-online-sides { grid-template-columns: 1fr; }
+      .v21-online-vs { display: none; }
+      .v21-room-code { font-size: 32px; }
+      .v21-join-row { flex-direction: column; }
+      .v21-join-row .v19-btn { width: 100%; }
+    }

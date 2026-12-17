@@ -4,7 +4,7 @@
 Usage:
     python tools/pack.py [output.html]
 
-    output.html   where to write the packed file (default: six_rings_iso_v19.html next to index.html)
+    output.html   where to write the packed file (default: six_rings_iso_v21.html next to index.html)
 
 How it works
 ------------
@@ -12,7 +12,7 @@ index.html loads the game with plain tags:
     <link rel="stylesheet" href="css/tailwind.css" />   (local CSS files)
     <script src="js/game.js"></script>                  (local JS files)
 The packer reads index.html and, for each local stylesheet or script tag, puts the file text inline
-between <style>...</style> or <script>...</script>. External links (Google Fonts) stay as they are.
+between <style>...</style> or <script>...</script>. Any external links stay as they are (V21 vendors its fonts in css/fonts.css, so there are none).
 The packed file is written with CRLF line endings, the same as the V6..V18 single files.
 Packing the V18 split gives a file that is byte-identical to six_rings_iso_v18.html.
 """
@@ -23,7 +23,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(ROOT, 'index.html')
-DEFAULT_OUT = os.path.join(ROOT, 'six_rings_iso_v19.html')
+DEFAULT_OUT = os.path.join(ROOT, 'six_rings_iso_v21.html')
 
 LINK_RE = re.compile(r'<link\b[^>]*>')
 SCRIPT_RE = re.compile(r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*</script>')
