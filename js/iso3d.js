@@ -1415,6 +1415,23 @@
     trigger(playerId, clip, opts) { const rig = rigs.get(playerId); if (!rig) return false; startAction(rig, Object.assign({ name: clip }, opts || {})); return true; },
     rigStates() {
       return Object.fromEntries([...rigs].map(([id, r]) => [id, { current: r.current, lock: r.lock, lockName: r.lockName, layer: r.layer }]));
+    },
+    kits() {
+      // V19 debug helper: actual kit uniform colours used by each 3D rig (shirt / shorts / socks / trim)
+      const out = {};
+      for (const [id, r] of rigs) {
+        const j = r.materials && r.materials[1] && r.materials[1].userData.kitUniforms;
+        const s = r.materials && r.materials[2] && r.materials[2].userData.kitUniforms;
+        const so = r.materials && r.materials[3] && r.materials[3].userData.kitUniforms;
+        out[id] = {
+          kitKey: r.kitKey || '',
+          shirt: j && j.uColA ? '#' + j.uColA.value.getHexString() : null,
+          trim: j && j.uColB ? '#' + j.uColB.value.getHexString() : null,
+          shorts: s && s.uColA ? '#' + s.uColA.value.getHexString() : null,
+          socks: so && so.uColA ? '#' + so.uColA.value.getHexString() : null
+        };
+      }
+      return out;
     }
   };
 

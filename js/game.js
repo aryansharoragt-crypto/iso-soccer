@@ -25,14 +25,34 @@
       goalScale: 161 / 74
     };
 
+    // V19: ready teams. The first six are the original street crews (default kits keep 80 stats,
+    // so the quick-start match plays exactly like V18). National teams add kit colours, badges
+    // and five small stat modifiers (pace, shooting, passing, defending, physical).
     const CREW_COLORS = [
-      { name: 'CYBER CYAN', primary: '#00e5ff', secondary: '#0891b2', trim: '#f8fafc' },
-      { name: 'CRIMSON HEAT', primary: '#f43f5e', secondary: '#be123c', trim: '#fef08a' },
-      { name: 'SOLAR VOLT', primary: '#facc15', secondary: '#ca8a04', trim: '#0f172a' },
-      { name: 'EMERALD PULSE', primary: '#10b981', secondary: '#047857', trim: '#ecfdf5' },
-      { name: 'HYPER VIOLET', primary: '#a855f7', secondary: '#7e22ce', trim: '#f5d0fe' },
-      { name: 'BLAZE TANGERINE', primary: '#fb923c', secondary: '#c2410c', trim: '#fff7ed' }
+      { id: 'cyber', name: 'CYBER CYAN', code: 'CYN', primary: '#00e5ff', secondary: '#0891b2', trim: '#f8fafc', pattern: 'solid', stats: { pace: 80, shooting: 80, passing: 80, defending: 80, physical: 80 } },
+      { id: 'crimson', name: 'CRIMSON HEAT', code: 'CRM', primary: '#f43f5e', secondary: '#be123c', trim: '#fef08a', pattern: 'solid', stats: { pace: 80, shooting: 80, passing: 80, defending: 80, physical: 80 } },
+      { id: 'solar', name: 'SOLAR VOLT', code: 'SOL', primary: '#facc15', secondary: '#ca8a04', trim: '#0f172a', pattern: 'solid', stats: { pace: 80, shooting: 80, passing: 80, defending: 80, physical: 80 } },
+      { id: 'emerald', name: 'EMERALD PULSE', code: 'EMR', primary: '#10b981', secondary: '#047857', trim: '#ecfdf5', pattern: 'solid', stats: { pace: 80, shooting: 80, passing: 80, defending: 80, physical: 80 } },
+      { id: 'violet', name: 'HYPER VIOLET', code: 'VIO', primary: '#a855f7', secondary: '#7e22ce', trim: '#f5d0fe', pattern: 'solid', stats: { pace: 80, shooting: 80, passing: 80, defending: 80, physical: 80 } },
+      { id: 'tangerine', name: 'BLAZE TANGERINE', code: 'TAN', primary: '#fb923c', secondary: '#c2410c', trim: '#fff7ed', pattern: 'solid', stats: { pace: 80, shooting: 80, passing: 80, defending: 80, physical: 80 } },
+      { id: 'brazil', name: 'BRAZIL', code: 'BRA', primary: '#facc15', secondary: '#1d4ed8', trim: '#16a34a', pattern: 'solid', stats: { pace: 88, shooting: 86, passing: 85, defending: 82, physical: 84 } },
+      { id: 'argentina', name: 'ARGENTINA', code: 'ARG', primary: '#75aadb', secondary: '#ffffff', trim: '#0f172a', pattern: 'stripes', stats: { pace: 86, shooting: 90, passing: 88, defending: 81, physical: 79 } },
+      { id: 'france', name: 'FRANCE', code: 'FRA', primary: '#1d4ed8', secondary: '#ffffff', trim: '#ef4444', pattern: 'solid', stats: { pace: 90, shooting: 86, passing: 83, defending: 86, physical: 85 } },
+      { id: 'england', name: 'ENGLAND', code: 'ENG', primary: '#f8fafc', secondary: '#0f172a', trim: '#dc2626', pattern: 'solid', stats: { pace: 83, shooting: 84, passing: 85, defending: 84, physical: 86 } },
+      { id: 'spain', name: 'SPAIN', code: 'ESP', primary: '#dc2626', secondary: '#1e3a8a', trim: '#fbbf24', pattern: 'solid', stats: { pace: 82, shooting: 82, passing: 92, defending: 83, physical: 80 } },
+      { id: 'germany', name: 'GERMANY', code: 'GER', primary: '#f8fafc', secondary: '#111827', trim: '#facc15', pattern: 'halves', stats: { pace: 84, shooting: 85, passing: 88, defending: 82, physical: 85 } },
+      { id: 'portugal', name: 'PORTUGAL', code: 'POR', primary: '#dc2626', secondary: '#047857', trim: '#facc15', pattern: 'sash', stats: { pace: 87, shooting: 89, passing: 85, defending: 80, physical: 82 } },
+      { id: 'netherlands', name: 'NETHERLANDS', code: 'NED', primary: '#f97316', secondary: '#111827', trim: '#f8fafc', pattern: 'solid', stats: { pace: 85, shooting: 84, passing: 86, defending: 85, physical: 83 } },
+      { id: 'italy', name: 'ITALY', code: 'ITA', primary: '#2563eb', secondary: '#f8fafc', trim: '#fbbf24', pattern: 'solid', stats: { pace: 78, shooting: 80, passing: 84, defending: 90, physical: 84 } },
+      { id: 'japan', name: 'JAPAN', code: 'JPN', primary: '#1d4ed8', secondary: '#f8fafc', trim: '#ef4444', pattern: 'hoops', stats: { pace: 86, shooting: 80, passing: 86, defending: 78, physical: 76 } },
+      { id: 'croatia', name: 'CROATIA', code: 'CRO', primary: '#f8fafc', secondary: '#dc2626', trim: '#1e3a8a', pattern: 'checker', stats: { pace: 78, shooting: 82, passing: 88, defending: 81, physical: 79 } },
+      { id: 'uruguay', name: 'URUGUAY', code: 'URU', primary: '#38bdf8', secondary: '#0f172a', trim: '#f8fafc', pattern: 'solid', stats: { pace: 82, shooting: 84, passing: 80, defending: 85, physical: 88 } },
+      { id: 'usa', name: 'USA', code: 'USA', primary: '#f8fafc', secondary: '#1e3a8a', trim: '#dc2626', pattern: 'sash', stats: { pace: 85, shooting: 78, passing: 80, defending: 77, physical: 84 } },
+      { id: 'mexico', name: 'MEXICO', code: 'MEX', primary: '#047857', secondary: '#f8fafc', trim: '#dc2626', pattern: 'hoops', stats: { pace: 83, shooting: 79, passing: 81, defending: 78, physical: 80 } }
     ];
+    const TEAM_INDEX_BY_ID = {};
+    CREW_COLORS.forEach((t, i) => { TEAM_INDEX_BY_ID[t.id] = i; });
+    const TEAM_STAT_KEYS = ['pace', 'shooting', 'passing', 'defending', 'physical'];
 
     const DIFFICULTY_CONFIG = {
       easy: {
@@ -328,6 +348,8 @@
       subNotice: { text: '', tag: '', team: null, timer: 0 },
       matchElapsed: 0,
       goldenGoalTime: 0,
+      // V19: kickoff / restart countdown (freezes players and ball, never drains stamina or clock)
+      countdown: { active: false, time: 0, total: 5, label: '', kind: '' },
       __freshLineup: true
     };
 
@@ -545,15 +567,50 @@
       trail: []
     };
 
-    const FORMATION = [
-      { position: 'AM',  nx: -0.07, ny: -0.16, number: 10 },
-      { position: 'DEF', nx: -0.48, ny: -0.64, number: 2 },
-      { position: 'DEF', nx: -0.64, ny:  0.00, number: 5 },
-      { position: 'DEF', nx: -0.48, ny:  0.64, number: 3 },
-      { position: 'MID', nx: -0.26, ny: -0.36, number: 6 },
-      { position: 'MID', nx: -0.26, ny:  0.36, number: 8 },
-      { position: 'FWD', nx: -0.04, ny:  0.14, number: 9 }
+    // V19: 7-outfield formations (8v8 with keeper). The famous 11v11 names are kept as labels,
+    // with the 8v8 shape shown under each card: 4-4-2 -> 4 DEF / 2 MID / 1 ST, 4-3-3 -> 4 DEF / 1 MID / 2 FWD,
+    // 3-5-2 -> 3 DEF / 3 MID / 1 ST. The original 3-2-1-1 stays the default.
+    const FORMATION_DEFAULT = [
+      { position: 'AM',  nx: -0.07, ny: -0.16, number: 10, label: 'CAM' },
+      { position: 'DEF', nx: -0.48, ny: -0.64, number: 2,  label: 'RB' },
+      { position: 'DEF', nx: -0.64, ny:  0.00, number: 5,  label: 'CB' },
+      { position: 'DEF', nx: -0.48, ny:  0.64, number: 3,  label: 'LB' },
+      { position: 'MID', nx: -0.26, ny: -0.36, number: 6,  label: 'CM' },
+      { position: 'MID', nx: -0.26, ny:  0.36, number: 8,  label: 'CM' },
+      { position: 'FWD', nx: -0.04, ny:  0.14, number: 9,  label: 'ST' }
     ];
+    const FORMATIONS = {
+      f3211: { id: 'f3211', name: '3-2-1-1', note: 'Default 8v8: 3 DEF · 2 MID · 1 AM · 1 ST', slots: FORMATION_DEFAULT },
+      f442: { id: 'f442', name: '4-4-2', note: '8v8: 4 DEF · 2 MID · 1 ST', slots: [
+        { position: 'MID', nx: -0.22, ny: -0.14, number: 6, label: 'CM' },
+        { position: 'DEF', nx: -0.46, ny: -0.70, number: 2, label: 'RB' },
+        { position: 'DEF', nx: -0.64, ny: -0.22, number: 5, label: 'CB' },
+        { position: 'DEF', nx: -0.64, ny:  0.22, number: 4, label: 'CB' },
+        { position: 'DEF', nx: -0.46, ny:  0.70, number: 3, label: 'LB' },
+        { position: 'MID', nx: -0.26, ny:  0.24, number: 8, label: 'CM' },
+        { position: 'FWD', nx: -0.05, ny:  0.04, number: 9, label: 'ST' }
+      ] },
+      f433: { id: 'f433', name: '4-3-3', note: '8v8: 4 DEF · 1 MID · 2 FWD', slots: [
+        { position: 'MID', nx: -0.23, ny: -0.08, number: 8, label: 'CM' },
+        { position: 'DEF', nx: -0.48, ny: -0.68, number: 2, label: 'RB' },
+        { position: 'DEF', nx: -0.66, ny: -0.22, number: 5, label: 'CB' },
+        { position: 'DEF', nx: -0.66, ny:  0.22, number: 4, label: 'CB' },
+        { position: 'DEF', nx: -0.48, ny:  0.68, number: 3, label: 'LB' },
+        { position: 'FWD', nx: -0.10, ny: -0.38, number: 7, label: 'LW' },
+        { position: 'FWD', nx: -0.08, ny:  0.34, number: 9, label: 'RW' }
+      ] },
+      f352: { id: 'f352', name: '3-5-2', note: '8v8: 3 DEF · 3 MID · 1 ST', slots: [
+        { position: 'AM',  nx: -0.19, ny: -0.10, number: 10, label: 'CAM' },
+        { position: 'DEF', nx: -0.48, ny: -0.62, number: 2,  label: 'RB' },
+        { position: 'DEF', nx: -0.64, ny:  0.00, number: 5,  label: 'CB' },
+        { position: 'DEF', nx: -0.48, ny:  0.62, number: 3,  label: 'LB' },
+        { position: 'MID', nx: -0.28, ny: -0.34, number: 6,  label: 'CM' },
+        { position: 'MID', nx: -0.28, ny:  0.34, number: 8,  label: 'CM' },
+        { position: 'FWD', nx: -0.05, ny:  0.04, number: 9,  label: 'ST' }
+      ] }
+    };
+    const FORMATION_LIST = [FORMATIONS.f3211, FORMATIONS.f442, FORMATIONS.f433, FORMATIONS.f352];
+    let FORMATION = FORMATION_DEFAULT.slice(); // legacy hook: reflects the HOME team's current formation (own array so f3211 is never mutated)
     const NAMES = {
       home_gk: 'BRICK', home_1: 'JET', home_2: 'ATLAS', home_3: 'GATE', home_4: 'FLINT',
       home_5: 'MOSS', home_6: 'ECHO', home_7: 'NOVA',
@@ -563,6 +620,107 @@
       away_b1: 'SLATE', away_b2: 'QUILL', away_b3: 'FORGE', away_b4: 'RAPTOR',
       ref: 'REF'
     };
+
+    // V19: tactics definitions. Mentality changes how far forward the team pushes and how high the
+    // back line sits; pressing changes how tight and how high the team presses the ball.
+    const TACTIC_MENTALITIES = {
+      defensive: { name: 'Defensive', push: -180, line: -170, run: 0.70, desc: 'Lower line and fewer forward runs. Protect the lead.' },
+      balanced:  { name: 'Balanced', push: 0,    line: 0,    run: 1.00, desc: 'Even shape. Mid block and normal support runs.' },
+      attacking: { name: 'Attacking', push: 200, line: 140,  run: 1.30, desc: 'Higher line and more players push forward.' }
+    };
+    const TACTIC_PRESSING = {
+      low:    { name: 'Low',    cushion: 1.28, line: -70, double: false, desc: 'Sit deeper and press later.' },
+      medium: { name: 'Medium', cushion: 1.00, line: 0,   double: false, desc: 'Normal press around the middle third.' },
+      high:   { name: 'High',   cushion: 0.72, line: 80,  double: true,  desc: 'Press high and double up on the ball carrier.' }
+    };
+    const TEAM_SIDES = ['home', 'away'];
+    const V19_SESSION_KEY = 'iso_v19_picks_v1';
+    const V19Session = {
+      homeTeamId: 'cyber',
+      awayTeamId: 'crimson',
+      tactics: {
+        home: { formation: 'f3211', mentality: 'balanced', pressing: 'medium' },
+        away: { formation: 'f3211', mentality: 'balanced', pressing: 'medium' }
+      }
+    };
+    const teamFormation = { home: FORMATIONS.f3211, away: FORMATIONS.f3211 };
+    const labelOverrides = {};
+    let teamSelectSide = 'home';
+    let tacticsSide = 'home';
+
+    function v19Clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function validTeamId(id) { return Object.prototype.hasOwnProperty.call(TEAM_INDEX_BY_ID, id); }
+    function validFormationId(id) { return Object.prototype.hasOwnProperty.call(FORMATIONS, id); }
+    function loadV19Session() {
+      try {
+        const raw = sessionStorage.getItem(V19_SESSION_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (d && validTeamId(d.homeTeamId) && validTeamId(d.awayTeamId) && d.homeTeamId !== d.awayTeamId) {
+          V19Session.homeTeamId = d.homeTeamId;
+          V19Session.awayTeamId = d.awayTeamId;
+        }
+        if (d && d.tactics && typeof d.tactics === 'object') {
+          for (const side of TEAM_SIDES) {
+            const ts = d.tactics[side];
+            if (!ts || typeof ts !== 'object') continue;
+            if (validFormationId(ts.formation)) V19Session.tactics[side].formation = ts.formation;
+            if (TACTIC_MENTALITIES[ts.mentality]) V19Session.tactics[side].mentality = ts.mentality;
+            if (TACTIC_PRESSING[ts.pressing]) V19Session.tactics[side].pressing = ts.pressing;
+          }
+        }
+      } catch (err) {}
+    }
+    function saveV19Session() {
+      try {
+        sessionStorage.setItem(V19_SESSION_KEY, JSON.stringify({
+          homeTeamId: V19Session.homeTeamId,
+          awayTeamId: V19Session.awayTeamId,
+          tactics: V19Session.tactics
+        }));
+      } catch (err) {}
+    }
+    function teamOfSide(side) {
+      return CREW_COLORS[side === 'home' ? gameState.homeColorIdx : gameState.awayColorIdx] || CREW_COLORS[0];
+    }
+    function teamStatValue(side, key) {
+      const t = teamOfSide(side);
+      return (t && t.stats && Number.isFinite(t.stats[key])) ? t.stats[key] : 80;
+    }
+    function teamPaceMult(side) { return v19Clamp(1 + (teamStatValue(side, 'pace') - 80) * 0.003, 0.90, 1.10); }
+    function teamShotPowerMult(side) { return v19Clamp(1 + (teamStatValue(side, 'shooting') - 80) * 0.0035, 0.92, 1.08); }
+    function teamShotAccMult(side) { return v19Clamp(1 - (teamStatValue(side, 'shooting') - 80) * 0.008, 0.85, 1.15); }
+    function teamPassAccMult(side) { return v19Clamp(1 - (teamStatValue(side, 'passing') - 80) * 0.010, 0.75, 1.25); }
+    function teamPassPowerMult(side) { return v19Clamp(1 + (teamStatValue(side, 'passing') - 80) * 0.002, 0.95, 1.05); }
+    function teamTackleMult(side) { return v19Clamp(1 + (teamStatValue(side, 'defending') - 80) * 0.004, 0.88, 1.12); }
+    function teamStaminaDrainMult(side) { return v19Clamp(1 - (teamStatValue(side, 'physical') - 80) * 0.006, 0.85, 1.15); }
+    function teamStatMults(side) {
+      return {
+        pace: +teamPaceMult(side).toFixed(4),
+        shotPower: +teamShotPowerMult(side).toFixed(4),
+        shotAcc: +teamShotAccMult(side).toFixed(4),
+        passAcc: +teamPassAccMult(side).toFixed(4),
+        passPower: +teamPassPowerMult(side).toFixed(4),
+        tackle: +teamTackleMult(side).toFixed(4),
+        stamina: +teamStaminaDrainMult(side).toFixed(4)
+      };
+    }
+    function formationFor(team) { return teamFormation[team] || FORMATIONS.f3211; }
+    function tacticsFor(team) {
+      const t = V19Session.tactics[team] || V19Session.tactics.home;
+      return {
+        formation: validFormationId(t.formation) ? t.formation : 'f3211',
+        mentality: TACTIC_MENTALITIES[t.mentality] ? t.mentality : 'balanced',
+        pressing: TACTIC_PRESSING[t.pressing] ? t.pressing : 'medium'
+      };
+    }
+    function tacticEffectFor(team) {
+      const t = tacticsFor(team);
+      const m = TACTIC_MENTALITIES[t.mentality];
+      const p = TACTIC_PRESSING[t.pressing];
+      return { mentality: m, pressing: p, push: m.push, lineShift: m.line + p.line };
+    }
+    loadV19Session();
 
     // =========================================================================
     // V17: STAMINA & SUBSTITUTIONS
@@ -621,6 +779,57 @@
       benchX: [-126, -42, 42, 126]
     };
 
+    function benchDefsForFormation(team, formationId) {
+      const isHome = team === 'home';
+      const names = isHome ? ['ROOK', 'PIXEL', 'TITAN', 'BLAZE'] : ['SLATE', 'QUILL', 'FORGE', 'RAPTOR'];
+      const f = FORMATIONS[formationId] || FORMATIONS.f3211;
+      if (f.id === 'f3211') {
+        return [
+          { id: team + '_b1', group: 'DEF', label: 'CB', role: 'outfield', number: 4, name: names[0] },
+          { id: team + '_b2', group: 'MID', label: 'CM', role: 'outfield', number: 7, name: names[1] },
+          { id: team + '_b3', group: 'MID', label: 'CM', role: 'outfield', number: 12, name: names[2] },
+          { id: team + '_b4', group: 'FWD', label: 'ST', role: 'outfield', number: 11, name: names[3] }
+        ];
+      }
+      const defLabels = f.slots.filter(s => s.position === 'DEF').map(s => s.label);
+      const midLabels = f.slots.filter(s => s.position === 'MID' || s.position === 'AM').map(s => s.label);
+      const fwdLabels = f.slots.filter(s => s.position === 'FWD').map(s => s.label);
+      const cb = defLabels.find(l => l === 'CB') || defLabels[0] || 'CB';
+      const cm = midLabels.find(l => l === 'CM' || l === 'CDM') || midLabels[0] || 'CM';
+      const am = midLabels.find(l => l === 'CAM' || l === 'AM') || cm;
+      const st = fwdLabels.find(l => l === 'ST' || l === 'CF') || fwdLabels[0] || 'ST';
+      return [
+        { id: team + '_b1', group: 'DEF', label: cb, role: 'outfield', number: 4, name: names[0] },
+        { id: team + '_b2', group: 'MID', label: cm, role: 'outfield', number: 7, name: names[1] },
+        { id: team + '_b3', group: 'MID', label: am, role: 'outfield', number: 12, name: names[2] },
+        { id: team + '_b4', group: 'FWD', label: st, role: 'outfield', number: 11, name: names[3] }
+      ];
+    }
+    function syncLegacyFormation() {
+      const slots = teamFormation.home.slots;
+      if (FORMATION !== slots) {
+        FORMATION.length = 0;
+        for (const s of slots) FORMATION.push(s);
+      }
+      if (window.ISO_V17) window.ISO_V17.formation = FORMATION;
+    }
+    function applySessionToGame(opts) {
+      opts = opts || {};
+      const hi = TEAM_INDEX_BY_ID[V19Session.homeTeamId];
+      const ai = TEAM_INDEX_BY_ID[V19Session.awayTeamId];
+      gameState.homeColorIdx = hi != null ? hi : 0;
+      gameState.awayColorIdx = ai != null ? ai : 1;
+      for (const side of TEAM_SIDES) {
+        const t = V19Session.tactics[side];
+        teamFormation[side] = FORMATIONS[t.formation] || FORMATIONS.f3211;
+        const defs = benchDefsForFormation(side, teamFormation[side].id);
+        V17.benchDefs[side] = defs;
+      }
+      if (opts.clearOverrides) {
+        for (const k of Object.keys(labelOverrides)) delete labelOverrides[k];
+      }
+      syncLegacyFormation();
+    }
     function roleGroupOf(p) {
       if (!p) return 'MID';
       if (p.role === 'gk') return 'GK';
@@ -630,8 +839,12 @@
     }
     function slotLabelOf(p) {
       if (!p) return '';
-      if (p.role === 'gk') return V17.slotLabels.GK || 'GK';
+      if (p.role === 'gk') return labelOverrides.GK || V17.slotLabels.GK || 'GK';
       const k = p.slot;
+      if (labelOverrides[k] != null) return labelOverrides[k];
+      const form = formationFor(p.team).slots;
+      const f = form[k];
+      if (f && f.label) return f.label;
       return (V17.slotLabels[k] != null ? V17.slotLabels[k] : (p.position || 'CM'));
     }
     function roleMultOf(p) {
@@ -639,8 +852,8 @@
       if (p.role === 'gk') return V17.roleMult.GK;
       const lbl = slotLabelOf(p);
       if (lbl === 'CB') return V17.roleMult.CB;
-      if (lbl === 'RB' || lbl === 'LB' || lbl === 'FB' || lbl === 'WB') return V17.roleMult.FB;
-      if (lbl === 'ST') return V17.roleMult.ST;
+      if (lbl === 'RB' || lbl === 'LB' || lbl === 'FB' || lbl === 'WB' || lbl === 'RWB' || lbl === 'LWB') return V17.roleMult.FB;
+      if (lbl === 'ST' || lbl === 'CF' || lbl === 'LW' || lbl === 'RW') return V17.roleMult.ST;
       if (lbl === 'CAM' || lbl === 'AM') return V17.roleMult.AM;
       return V17.roleMult.CM;
     }
@@ -720,7 +933,7 @@
       if (gameState.phase === 'restart') return 'NOT DURING A RESTART';
       if (gameState.phase === 'menu') return 'START THE MATCH FIRST';
       if (gameState.phase === 'gameover') return 'MATCH IS OVER';
-      if (gameState.phase !== 'playing') return 'WAIT FOR PLAY TO RESUME';
+      if (gameState.phase !== 'playing' && gameState.phase !== 'countdown') return 'WAIT FOR PLAY TO RESUME';
       if (gameState.subs[team].used >= gameState.subs[team].max) return 'NO SUBS LEFT';
       return '';
     }
@@ -738,7 +951,7 @@
     function substitutePlayer(team, offId, benchId, opts = {}) {
       const st = gameState.subs && gameState.subs[team];
       if (!st) return { ok: false, reason: 'NO MATCH IN PROGRESS' };
-      if (gameState.phase !== 'playing') return { ok: false, reason: subBlockReason(team) || 'NOT NOW' };
+      if (gameState.phase !== 'playing' && gameState.phase !== 'countdown') return { ok: false, reason: subBlockReason(team) || 'NOT NOW' };
       if (st.used >= st.max) return { ok: false, reason: 'NO SUBS LEFT' };
       const offIdx = players.findIndex(p => p.id === offId && p.team === team);
       if (offIdx < 0) return { ok: false, reason: 'PLAYER NOT ON PITCH' };
@@ -855,7 +1068,7 @@
         }
         // V18: remember the REAL net change per second (+ = recovering, - = draining) so the HUD never lies.
         const before = p.stamina;
-        if (rate > 0) p.stamina = Math.max(0, p.stamina - rate * roleMultOf(p) * pace * dt);
+        if (rate > 0) p.stamina = Math.max(0, p.stamina - rate * roleMultOf(p) * pace * teamStaminaDrainMult(p.team) * dt);
         else p.stamina = Math.min(100, p.stamina - rate * pace * dt);
         p.staminaRate = dt > 0 ? (p.stamina - before) / dt : 0;
         if (p.stamina <= 10) p.sprintLocked = true;
@@ -944,7 +1157,7 @@
 
     // V17 hooks for V18 (team select & tactics) and tests
     window.ISO_V17 = {
-      version: 'V18',
+      version: 'V19',
       config: V17,
       botHome: false,
       getPlayers: function () { return players; },
@@ -961,14 +1174,51 @@
       fatigueSpeedMult: fatigueSpeedMult,
       fatigueAccuracyMult: fatigueAccuracyMult,
       setBenchDefs: function (team, defs) { V17.benchDefs[team] = defs; createBench(Math.max(V17.benchSize, (defs || []).length)); },
-      setRoleLabels: function (labels) { Object.assign(V17.slotLabels, labels || {}); for (const p of players) p.positionLabel = slotLabelOf(p); },
+      setRoleLabels: function (labels) {
+        Object.assign(V17.slotLabels, labels || {});
+        Object.assign(labelOverrides, labels || {});
+        for (const p of players) p.positionLabel = slotLabelOf(p);
+      },
       formation: FORMATION,
+      getFormation: function (team) { return formationFor(team); },
       applyHalftimeRecovery: function (amount) { const a = amount == null ? 15 : amount; for (const p of players) p.stamina = Math.min(100, p.stamina + a); },
       openSubsPanel: openSubsPanel,
       closeSubsPanel: closeSubsPanel,
       renderSubsPanel: renderSubsPanel
     };
     window.ISO_V18 = window.ISO_V17; // V18: same hooks object (V19 team select & tactics build on it)
+    window.ISO_V19 = Object.assign(window.ISO_V17, {
+      teams: CREW_COLORS,
+      formations: FORMATIONS,
+      formationList: FORMATION_LIST,
+      defaultTeamIds: { home: 'cyber', away: 'crimson' },
+      getSelectedTeams: function () { return { home: teamOfSide('home').id, away: teamOfSide('away').id }; },
+      setTeam: function (side, teamId) { const res = setTeamForSide(side, teamId); if (res) refreshTeamSelectUI(); return res; },
+      setTeams: function (homeId, awayId) {
+        if (!validTeamId(homeId) || !validTeamId(awayId) || homeId === awayId) return false;
+        if (V19Session.homeTeamId !== homeId) setTeamForSide('home', homeId);
+        if (V19Session.awayTeamId !== awayId) setTeamForSide('away', awayId);
+        refreshTeamSelectUI();
+        return true;
+      },
+      randomOpponent: function () { randomOpponentTeam(); refreshTeamSelectUI(); return V19Session.awayTeamId; },
+      getTactics: tacticsFor,
+      setTactics: setTacticsForSide,
+      tacticEffect: tacticEffectFor,
+      teamStat: teamStatValue,
+      statMults: teamStatMults,
+      getCountdown: function () {
+        const cd = gameState.countdown || {};
+        return { active: !!cd.active, time: +(cd.time || 0).toFixed(3), total: cd.total || 5, label: cd.label || '', kind: cd.kind || '', phase: gameState.phase };
+      },
+      skipCountdown: skipCountdown,
+      startCountdown: startCountdown,
+      sessionPicks: function () { return JSON.parse(JSON.stringify({ homeTeamId: V19Session.homeTeamId, awayTeamId: V19Session.awayTeamId, tactics: V19Session.tactics })); },
+      openTeamSelect: openTeamSelectOverlay,
+      openTactics: openTacticsOverlay,
+      closeOverlays: closeV19Overlays,
+      applySession: applySessionToGame
+    });
     let lastPassInfo = null;
     function resolvePassOnPickup(p) {
       if (!lastPassInfo || lastPassInfo.resolved) return;
@@ -1053,17 +1303,17 @@
         used: false
       });
 
-      // Home team: 1 GK + 7 outfield (3-2-1-1)
+      // Home team: 1 GK + 7 outfield (formation chosen in Tactics; default 3-2-1-1)
       players.push(makePlayer('home_gk', 'home', 'gk', 1, -PITCH.halfLen + PITCH.gkLine, 0, 1, 0, 'GK', -1));
-      FORMATION.forEach((f, idx) => {
+      formationFor('home').slots.forEach((f, idx) => {
         const x = f.nx * PITCH.halfLen;
         const y = f.ny * PITCH.halfWid;
         players.push(makePlayer(`home_${idx + 1}`, 'home', 'outfield', f.number, x, y, 1, idx * 0.7, f.position, idx));
       });
 
-      // Away team: 1 GK + 7 outfield (mirrored)
+      // Away team: 1 GK + 7 outfield (mirrored, own formation)
       players.push(makePlayer('away_gk', 'away', 'gk', 1, PITCH.halfLen - PITCH.gkLine, 0, -1, 1.4, 'GK', -1));
-      FORMATION.forEach((f, idx) => {
+      formationFor('away').slots.forEach((f, idx) => {
         const x = -f.nx * PITCH.halfLen;
         const y = -f.ny * PITCH.halfWid;
         players.push(makePlayer(`away_${idx + 1}`, 'away', 'outfield', f.number, x, y, -1, 2.1 + idx * 0.7, f.position, idx));
@@ -1107,7 +1357,8 @@
           p.aiTargetX = p.x; p.aiTargetY = p.y;
           continue;
         }
-        const f = FORMATION[p.slot] || FORMATION[0];
+        const form = formationFor(p.team).slots;
+        const f = form[p.slot] || form[0];
         const side = mk(p);
         p.x = side * f.nx * PITCH.halfLen;
         p.y = side * f.ny * PITCH.halfWid;
@@ -1206,18 +1457,71 @@
       replay.frames = [];
 
       if (startImmediately) {
-        gameState.phase = 'playing';
         document.getElementById('setupOverlay').classList.add('hidden');
         document.getElementById('gameoverOverlay').classList.add('hidden');
-        showBanner('KICKOFF!', 'FIRST TO 5 WINS', '#00e5ff', 1.4);
-        sfx.playWhistle(false);
+        startCountdown('KICKOFF', 'match', COUNTDOWN_LENGTH);
       } else {
         gameState.phase = 'menu';
+        if (gameState.countdown) { gameState.countdown.active = false; gameState.countdown.time = 0; }
         document.getElementById('gameoverOverlay').classList.add('hidden');
         document.getElementById('setupOverlay').classList.remove('hidden');
+        updateCountdownUI();
       }
       refreshSetupUI();
       updateHUD();
+    }
+
+    // =========================================================================
+    // V19: KICKOFF / RESTART COUNTDOWN + WHISTLE
+    // =========================================================================
+    const COUNTDOWN_LENGTH = 5.0;
+    function startCountdown(label = 'KICKOFF', kind = 'match', duration = COUNTDOWN_LENGTH) {
+      if (!gameState.countdown) gameState.countdown = { active: false, time: 0, total: 5, label: '', kind: '' };
+      const cd = gameState.countdown;
+      duration = duration == null ? COUNTDOWN_LENGTH : Math.max(0.1, duration);
+      cd.active = true;
+      cd.time = duration;
+      cd.total = duration;
+      cd.label = label;
+      cd.kind = kind;
+      gameState.phase = 'countdown';
+      gameState.bannerTimer = 0;
+      shotCharge.active = false; shotCharge.power = 0;
+      cancelPassCharge();
+      closeSubsPanel();
+      closeV19Overlays();
+      if (ball.owner && !players.includes(ball.owner)) ball.owner = null;
+      for (const p of players) {
+        p.vx = 0; p.vy = 0; p.sprintActive = false; p.jockeying = false; p.staminaRate = 0;
+        p.slideTimer = 0; p.stumbleTimer = 0; p.diveTimer = 0;
+      }
+      ball.vx = 0; ball.vy = 0; ball.vz = 0; ball.spin = 0;
+      if (!ball.owner) ball.z = 0;
+      gameState.refDecision = { text: '', hint: '', card: null, team: null, timer: 0 };
+      // Audio is unlocked by the user gesture handlers (buttons/keyboard). Never create an
+      // AudioContext here, so a blocked/missing audio device cannot stop the countdown.
+      try { sfx.playWhistle(false); } catch (err) {}   // whistle when the countdown starts
+      updateCountdownUI();
+      updateHUD();
+    }
+    function endCountdown() {
+      const cd = gameState.countdown;
+      if (!cd || !cd.active) return;
+      cd.active = false;
+      cd.time = 0;
+      gameState.phase = 'playing';
+      for (const p of players) { p.vx = 0; p.vy = 0; p.staminaRate = 0; }
+      ball.vx = 0; ball.vy = 0; ball.vz = 0;
+      try { sfx.playWhistle(true); } catch (err) {}   // whistle when play begins
+      updateCountdownUI();
+      updateHUD();
+    }
+    function skipCountdown() {
+      if (gameState.phase === 'countdown' || (gameState.countdown && gameState.countdown.active)) {
+        endCountdown();
+        return true;
+      }
+      return false;
     }
 
     // =========================================================================
@@ -1465,6 +1769,8 @@
 
       const diff = difficultyForTeam(passer.team);
       const isAI = passer !== controlledPlayer;
+      const passAccMult = teamPassAccMult(passer.team);
+      const passPowerMult = teamPassPowerMult(passer.team);
       const teammates = players.filter(p => p.team === passer.team && p !== passer && p.role === 'outfield');
       let target = null;
       let bestScore = -Infinity;
@@ -1472,7 +1778,7 @@
       const aimX = Math.hypot(passer.facingX, passer.facingY) > 0.05 ? passer.facingX : (passer.team === 'home' ? 1 : -1);
       const aimY = Math.hypot(passer.facingX, passer.facingY) > 0.05 ? passer.facingY : 0;
       const attackDir = passer.team === 'home' ? 1 : -1;
-      const noisyChoice = isAI && Math.random() < diff.aiPassChoiceError;
+      const noisyChoice = isAI && Math.random() < diff.aiPassChoiceError * passAccMult;
 
       for (const tm of teammates) {
         const dx = tm.x - passer.x;
@@ -1582,23 +1888,27 @@
         }
       }
 
-      // AI pass accuracy error: wider on Easy, tight on Hard. V17: tired passers are slightly less accurate.
+      passSpeed *= passPowerMult;   // V19 passing stat: small pass speed change
+      // AI pass accuracy error: wider on Easy, tight on Hard. V17 fatigue + V19 passing stat.
       const passFatigue = fatigueLevel(passer);
       if (isAI && diff.aiPassError > 0) {
-        const err = (Math.random() - 0.5) * 2 * diff.aiPassError * (1 + V17.fatigue.accuracy * passFatigue);
+        const err = (Math.random() - 0.5) * 2 * diff.aiPassError * passAccMult * (1 + V17.fatigue.accuracy * passFatigue);
         const c = Math.cos(err), s = Math.sin(err);
         const ex = dirX * c - dirY * s;
         const ey = dirX * s + dirY * c;
         dirX = ex; dirY = ey;
         const spErr = diff.aiPassError > 0.1 ? 0.14 : 0.04;
         passSpeed *= 1 - spErr + Math.random() * spErr * 2;
-      } else if (!isAI && passFatigue > 0.001) {
-        // V17: tired human passes stray slightly (up to ~6 degrees at zero stamina)
-        const err = (Math.random() - 0.5) * 2 * 0.11 * passFatigue;
-        const c = Math.cos(err), s = Math.sin(err);
-        const ex = dirX * c - dirY * s;
-        const ey = dirX * s + dirY * c;
-        dirX = ex; dirY = ey;
+      } else if (!isAI) {
+        // V17 fatigue + V19 passing stat (low passing gives a little extra stray, high passing keeps it clean)
+        const humanErrAmp = 0.11 * passFatigue + Math.max(0, 80 - teamStatValue(passer.team, 'passing')) * 0.005;
+        if (humanErrAmp > 0.001) {
+          const err = (Math.random() - 0.5) * 2 * humanErrAmp;
+          const c = Math.cos(err), s = Math.sin(err);
+          const ex = dirX * c - dirY * s;
+          const ey = dirX * s + dirY * c;
+          dirX = ex; dirY = ey;
+        }
       }
 
       registerOffsideCheck(passer, target, through);
@@ -1636,6 +1946,9 @@
       if (gameState.phase === 'restart' && restartState.active) completeRestartTake();
       const diff = difficultyForTeam(shooter.team);
       const isHard = difficultyNameForTeam(shooter.team) === 'hard';
+      const shotPowerMult = teamShotPowerMult(shooter.team);
+      const shotAccMult = teamShotAccMult(shooter.team);
+      const shootingStat = teamStatValue(shooter.team, 'shooting');
       let clampedPower = Math.max(0.22, Math.min(1.0, rawPower));
       const targetGoalX = shooter.team === 'home' ? PITCH.halfLen : -PITCH.halfLen;
       let aimY = 0;
@@ -1645,15 +1958,15 @@
         const gkY = oppGk ? oppGk.y : 0;
         const openSideSign = gkY >= 0 ? -1 : 1;
         const cornerTargetY = openSideSign * (PITCH.goalHalfWid - 22);
-        const hitGoalRoll = Math.random() < diff.aiShotGoalRate;
+        const hitGoalRoll = Math.random() < Math.min(0.96, diff.aiShotGoalRate * shotAccMult);
 
         if (hitGoalRoll) {
-          const jitter = (Math.random() - 0.5) * diff.aiShotAimJitter * fatigueAccuracyMult(shooter);
+          const jitter = (Math.random() - 0.5) * diff.aiShotAimJitter * fatigueAccuracyMult(shooter) * shotAccMult;
           aimY = Math.max(-PITCH.goalHalfWid + 12, Math.min(PITCH.goalHalfWid - 12, cornerTargetY + jitter));
           clampedPower = Math.max(0.38, Math.min(0.95, clampedPower));
         } else {
           const missSign = Math.random() < 0.5 ? -1 : 1;
-          aimY = missSign * (PITCH.goalHalfWid + 14 + Math.random() * 26 * diff.aiShotMissSpread);
+          aimY = missSign * (PITCH.goalHalfWid + 14 + Math.random() * 26 * diff.aiShotMissSpread * shotAccMult);
           clampedPower = Math.max(0.30, Math.min(0.62, clampedPower * 0.85));
         }
       } else if (gameState.shotAssist === 'assisted') {
@@ -1669,7 +1982,9 @@
 
       // V17: tired shooters are slightly less accurate (up to ~26 units off target at zero stamina)
       const shotFatigue = fatigueLevel(shooter);
-      if (shotFatigue > 0.001) aimY += (Math.random() - 0.5) * 2 * 26 * shotFatigue;
+      if (shotFatigue > 0.001) aimY += (Math.random() - 0.5) * 2 * 26 * shotFatigue * shotAccMult;
+      // V19: low shooting stat adds a small aim error (high shooting stays clean and hits harder)
+      if (shootingStat !== 80) aimY += (Math.random() - 0.5) * 2 * Math.max(0, 80 - shootingStat) * 2.2;
 
       const dx = targetGoalX - ball.x;
       const dy = aimY - ball.y;
@@ -1678,7 +1993,7 @@
       const dirY = dy / dist;
 
       const shooterForwardVel = Math.max(0, shooter.vx * dirX + shooter.vy * dirY);
-      const shotSpeed = 525 + clampedPower * 445 + shooterForwardVel * 0.32;
+      const shotSpeed = (525 + clampedPower * 445 + shooterForwardVel * 0.32) * shotPowerMult;
       const meta = getMotionMeta(shooter);
       const lateralCutVel = shooter.vx * (-dirY) + shooter.vy * dirX;
       let curveSpin = lateralCutVel * 1.35 + shooter.facingY * 145 * clampedPower + meta.turnInertia * 195;
@@ -1741,8 +2056,8 @@
       tackler.slideTimer = 0.34;
       tackler.slideHit = false;
       tackler.slideCooldown = 0.85;
-      // V17: sliding costs stamina (scaled by role)
-      tackler.stamina = Math.max(0, tackler.stamina - V17.drain.slideCost * roleMultOf(tackler));
+      // V17: sliding costs stamina (scaled by role); V19 physical stat also scales the cost
+      tackler.stamina = Math.max(0, tackler.stamina - V17.drain.slideCost * roleMultOf(tackler) * teamStaminaDrainMult(tackler.team));
       tackler.vx = fx * 385;
       tackler.vy = fy * 385;
       sfx.playTackle();
@@ -1755,8 +2070,8 @@
       const diff = difficultyForTeam(t.team);
       t.tackleCooldown = isHuman ? 0.7 : diff.aiTackleCooldown;
       t.kickTimer = t.kickMaxTimer = 0.26;
-      // V17: a standing tackle costs a little stamina (scaled by role)
-      t.stamina = Math.max(0, t.stamina - V17.drain.tackleCost * roleMultOf(t));
+      // V17: a standing tackle costs a little stamina (scaled by role); V19 physical stat scales it too
+      t.stamina = Math.max(0, t.stamina - V17.drain.tackleCost * roleMultOf(t) * teamStaminaDrainMult(t.team));
       const o = ball.owner;
       if (!o || o.team === t.team || o.role === 'gk' || o.skillTimer > 0) return;
       const d = Math.hypot(ball.x - t.x, ball.y - t.y);
@@ -1769,6 +2084,8 @@
         successChance = diff.aiTackleSkill + (facing > 0.5 ? 0.10 : -0.22) + (t.jockeying ? 0.05 : 0);
         successChance = Math.max(0.12, Math.min(0.95, successChance));
       }
+      // V19 defending stat: slightly stronger or weaker tackles
+      successChance *= teamTackleMult(t.team);
       // V17: tired tacklers win the ball slightly less often
       successChance *= 1 - V17.fatigue.tackle * fatigueLevel(t);
       if (Math.random() < successChance) {
@@ -1940,7 +2257,8 @@
       if (!p) return;
       p.jockeying = false;
       p.sprintActive = false;
-      p.runSpeedRef = 215;
+      const humanPaceMult = teamPaceMult(p.team);
+      p.runSpeedRef = 215 * humanPaceMult;
 
       if ((p.stumbleTimer || 0) > 0) {
         p.stumbleTimer = Math.max(0, p.stumbleTimer - dt);
@@ -1991,7 +2309,7 @@
       p.sprintActive = isSprinting;
 
       p.jockeying = keysDown.has('KeyZ') && ball.owner !== p && (!ball.owner || ball.owner.team !== p.team);
-      const baseMaxSpeed = (isSprinting ? 292 : 215) * (p.jockeying ? 0.72 : 1);
+      const baseMaxSpeed = (isSprinting ? 292 : 215) * (p.jockeying ? 0.72 : 1) * humanPaceMult;
       const skillBoost = p.skillTimer > 0 ? 1.15 : 1.0;
       const maxSpeed = baseMaxSpeed * skillBoost * fatigueSpeedMult(p);
 
@@ -2033,6 +2351,8 @@
       const diff = difficultyForTeam(p.team);
       const diffName = difficultyNameForTeam(p.team);
       const isHard = diffName === 'hard';
+      const tacticFx = tacticEffectFor(p.team);
+      const paceMult = teamPaceMult(p.team);
       p.sprintActive = false;
 
       if ((p.stumbleTimer || 0) > 0) {
@@ -2261,7 +2581,9 @@
       const enemyGoalX = attackDir * halfLen;
       const ownGoalX = -enemyGoalX;
       const distToEnemyGoal = Math.hypot(enemyGoalX - p.x, p.y);
-      const base = FORMATION[p.slot] || FORMATION[0];
+      const teamForm = formationFor(p.team).slots;
+      const base = teamForm[p.slot] || teamForm[0];
+      const isCentralDef = base.position === 'DEF' && (p.slot === 2 || Math.abs(base.ny) < 0.34);
       const baseX = attackDir * base.nx * halfLen;
       const baseY = attackDir * base.ny * halfWid;
       const clampX = (v) => Math.max(-halfLen + 100, Math.min(halfLen - 100, v));
@@ -2277,7 +2599,9 @@
       const oppDefs = oppOut.filter(pl => pl.position === 'DEF');
       const oppBackAtt = oppDefs.length ? Math.min(...oppDefs.map(o => o.x * attackDir)) : halfLen - 520;
       // V13 (FC-style): the defence holds a compact, narrow block with a back line on an offside line.
-      const ownLineAtt = Math.max(-halfLen + 520, Math.min(-160, ballAtt - 520));
+      // V19: mentality and pressing move that line higher or lower.
+      const ownLineBase = Math.max(-halfLen + 520, Math.min(-160, ballAtt - 520));
+      const ownLineAtt = Math.max(-halfLen + 320, Math.min(40, ownLineBase + tacticFx.lineShift));
       const wideSign = base.ny > 0.2 ? 1 : base.ny < -0.2 ? -1 : 0;
       const ballSideSign = Math.abs(ball.y) < 120 ? 0 : (ball.y > 0 ? 1 : -1);
       // V13 (FC-style) attacking shape: full-backs and wide mids hold width, FWD waits on the last defender's
@@ -2301,7 +2625,7 @@
           const farSide = ballSideSign !== 0 && wideSign !== 0 && ballSideSign !== wideSign;
           y = clampY(wideSign * width * (farSide ? 0.92 : 1.0));
           xAtt = Math.max(-0.30 * halfLen, Math.min(0.64 * halfLen, ballAtt * 0.85 + 0.04 * halfLen));
-        } else if (base.slot === 2) {
+        } else if (isCentralDef) {
           xAtt = Math.max(-0.72 * halfLen, Math.min(-0.02 * halfLen, ballAtt * 0.42 - 0.24 * halfLen));
           y = clampY(baseY + ball.y * 0.16);
         } else {
@@ -2313,6 +2637,11 @@
             : Math.max(-0.62 * halfLen, Math.min(0.12 * halfLen, ballAtt * 0.55 - 0.18 * halfLen));
           y = clampY(wideSign * halfWid * (onBallSide ? 0.70 : 0.44) + (ball.y - wideSign * halfWid * 0.5) * 0.08);
         }
+        // V19 mentality: push attackers, midfielders and defenders further forward or drop them deeper.
+        if (base.position === 'FWD' || base.position === 'AM') xAtt += tacticFx.push * 0.90;
+        else if (base.position === 'MID') xAtt += tacticFx.push * 0.65;
+        else xAtt += tacticFx.push * 0.35;
+        xAtt = Math.max(-halfLen + 140, Math.min(halfLen - (base.position === 'FWD' ? 120 : 220), xAtt));
         return [clampX(attackDir * xAtt), clampY(y)];
       };
 
@@ -2449,7 +2778,7 @@
             const running = p.runTimer > 0;
             // FC-style: forwards/AM make runs in behind without a manual trigger; wide mids overlap late.
             const runRole = base.position === 'FWD' || base.position === 'AM' || (base.position === 'MID' && ballProgress > 0.12);
-            if (!running && runRole && ballProgress > -0.08 && Math.random() < diff.aiRunChance * 0.16) {
+            if (!running && runRole && ballProgress > -0.08 && Math.random() < Math.min(0.9, diff.aiRunChance * 0.16 * tacticFx.mentality.run)) {
               p.runTimer = 0.85 + Math.random() * 0.85;
             }
             let tx, ty;
@@ -2503,10 +2832,13 @@
               (a, b) => Math.hypot(a.x - carrier.x, a.y - carrier.y) - Math.hypot(b.x - carrier.x, b.y - carrier.y)
             );
             const rank = sortedDef.indexOf(p);
-            const secondPressOrder = p.team === 'home' && keysDown.has('KeyE');
-            const isPresser = rank === 0 || (secondPressOrder && rank <= 1);
-            const isSecond = !isPresser && rank === 1;
             const carrierIsGk = carrier.role === 'gk';
+            const secondPressOrder = p.team === 'home' && keysDown.has('KeyE');
+            // V19 high press: the second defender doubles up on the ball carrier.
+            const highDouble = tacticFx.pressing.double && !secondPressOrder && rank === 1 && !carrierIsGk &&
+              Math.hypot(p.x - carrier.x, p.y - carrier.y) < 620;
+            const isPresser = rank === 0 || (secondPressOrder && rank <= 1) || highDouble;
+            const isSecond = !isPresser && rank === 1;
             const faceBall = () => {
               const bdx = ball.x - p.x, bdy = ball.y - p.y;
               const bd = Math.hypot(bdx, bdy) || 1;
@@ -2524,12 +2856,13 @@
               const cy = carrier.y + carrier.vy * lead;
               const gx = ownGoalX - cx, gy = 0 - cy;
               const gl = Math.hypot(gx, gy) || 1;
-              const cushion = diff.aiPressCushion * (secondPressOrder ? 0.72 : 1);
+              const cushion = diff.aiPressCushion * (secondPressOrder ? 0.72 : 1) * tacticFx.pressing.cushion;
               tx = clampX(cx + (gx / gl) * cushion);
               ty = clampY(cy + (gy / gl) * cushion);
               const gap = Math.hypot(carrier.x - p.x, carrier.y - p.y);
               const ballD = Math.hypot(ball.x - p.x, ball.y - p.y);
-              pressSprint = p.stamina > 14 && gap < 560;
+              const pressRange = tacticFx.pressing.cushion < 0.9 ? 640 : (tacticFx.pressing.cushion > 1.1 ? 420 : 560);
+              pressSprint = p.stamina > 14 && gap < pressRange;
               // V15: occasional shirt pull / push when pressing shoulder-to-shoulder
               if (gap < PULL_FOUL_RANGE && carrier.role !== 'gk' && !(carrier.skillTimer > 0) && gameState.phase === 'playing') {
                 if (Math.random() < dt * PULL_FOUL_RATE * foulDifficultyMult(p)) {
@@ -2540,7 +2873,7 @@
                 }
               }
               const freeBall = carrier.role !== 'gk' && !(carrier.skillTimer > 0);
-              if (freeBall && ballD <= STAND_TACKLE_REACH && p.tackleCooldown <= 0 && Math.random() < diff.aiTackleAttempt) {
+              if (freeBall && ballD <= STAND_TACKLE_REACH && p.tackleCooldown <= 0 && Math.random() < Math.min(0.98, diff.aiTackleAttempt * teamTackleMult(p.team))) {
                 faceBall();
                 performStandTackle(p);
                 return;
@@ -2673,8 +3006,8 @@
 
       const defFloor = DEFEND_SPEED_FLOOR[diffName] || 0.9;
       const speedMult = defending ? Math.max(diff.aiSpeedMult, defFloor) : diff.aiSpeedMult;
-      p.runSpeedRef = 196 * speedMult;
-      const maxSpeed = (sprinting ? 255 : 196) * speedMult * fatigueSpeedMult(p);
+      p.runSpeedRef = 196 * speedMult * paceMult;
+      const maxSpeed = (sprinting ? 255 : 196) * speedMult * paceMult * fatigueSpeedMult(p);
       const dx = targetX - p.x;
       const dy = targetY - p.y;
       const dist = Math.hypot(dx, dy);
@@ -5035,7 +5368,7 @@
       //   all other players: compact bar
       // All bars use the same colour tiers as the top-left HUD (green >= 50, yellow 25-49, red < 25) and the
       // same 0-100 % scale. Drawn on the UI canvas (above the 3D players), after the vignette, so they stay crisp.
-      if (gameState.phase === 'playing' || gameState.phase === 'restart' || gameState.phase === 'goal_celebration') {
+      if (gameState.phase === 'playing' || gameState.phase === 'countdown' || gameState.phase === 'restart' || gameState.phase === 'goal_celebration') {
         ui.save();
         for (let i = 0; i < players.length; i++) {
           const p = players[i];
@@ -5235,7 +5568,403 @@
       }
     }
 
-    function buildColorSwatches() {
+    // =========================================================================
+    // V19 UI: TEAM SELECT, TACTICS, COUNTDOWN (injected from JS so index.html stays untouched)
+    // =========================================================================
+    function v19TeamBadgeHtml(team) {
+      if (!team) return '';
+      const code = team.code || (team.name || '').slice(0, 3);
+      return `<span class="v19-badge v19-badge-${team.pattern || 'solid'}" style="--b1:${team.primary};--b2:${team.secondary};--b3:${team.trim}"><b>${code}</b></span>`;
+    }
+    function v19KitChipsHtml(team) {
+      if (!team) return '';
+      return `<span class="v19-kit-chips"><i class="v19-chip shirt" style="background:${team.primary}" title="Shirt"></i><i class="v19-chip shorts" style="background:${team.secondary}" title="Shorts"></i><i class="v19-chip trim" style="background:${team.trim}" title="Trim"></i></span>`;
+    }
+    function v19StatRowsHtml(team, compact) {
+      if (!team || !team.stats) return '';
+      return TEAM_STAT_KEYS.map(k => compact
+        ? `<span class="v19-mini-stat"><b>${k.slice(0, 3).toUpperCase()}</b>${team.stats[k]}</span>`
+        : `<div class="v19-stat"><span class="v19-stat-k">${k}</span><span class="v19-stat-track"><span class="v19-stat-fill" style="width:${team.stats[k]}%"></span></span><span class="v19-stat-v">${team.stats[k]}</span></div>`
+      ).join('');
+    }
+    function updateBadgeEl(el, team) {
+      if (!el || !team) return;
+      el.className = 'v19-badge v19-badge-' + (team.pattern || 'solid');
+      el.style.setProperty('--b1', team.primary);
+      el.style.setProperty('--b2', team.secondary);
+      el.style.setProperty('--b3', team.trim);
+      el.innerHTML = `<b>${team.code || (team.name || '').slice(0, 3)}</b>`;
+    }
+    function hasStartedMatchNow() {
+      return gameState.phase !== 'menu' || gameState.score.home > 0 || gameState.score.away > 0;
+    }
+    function isPreMatchSetup() {
+      return gameState.phase === 'menu' && gameState.score.home === 0 && gameState.score.away === 0;
+    }
+    function closeV19Overlays() {
+      for (const id of ['teamSelectOverlay', 'tacticsOverlay']) {
+        const el = document.getElementById(id);
+        if (el) { el.classList.add('hidden'); el.setAttribute('aria-hidden', 'true'); }
+      }
+    }
+    function isV19OverlayOpen() {
+      for (const id of ['teamSelectOverlay', 'tacticsOverlay']) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) return true;
+      }
+      return false;
+    }
+    function injectV19UI() {
+      const app = document.getElementById('app');
+      if (!app || document.getElementById('matchupPanel')) return;
+      const swatchGrid = document.getElementById('homeSwatches') && document.getElementById('homeSwatches').closest('.grid');
+      const matchupHtml = `
+        <div id="matchupPanel" class="v19-matchup">
+          <div class="v19-match-side">
+            <span id="homeTeamBadge" class="v19-badge"></span>
+            <div class="v19-match-info">
+              <div class="v19-match-role">HOME</div>
+              <div id="homeTeamName" class="v19-match-name">CYBER CYAN</div>
+              <div id="homeTeamKit" class="v19-match-kit"></div>
+            </div>
+          </div>
+          <div class="v19-vs">VS</div>
+          <div class="v19-match-side away">
+            <span id="awayTeamBadge" class="v19-badge"></span>
+            <div class="v19-match-info">
+              <div class="v19-match-role">AWAY</div>
+              <div id="awayTeamName" class="v19-match-name">CRIMSON HEAT</div>
+              <div id="awayTeamKit" class="v19-match-kit"></div>
+            </div>
+          </div>
+          <div class="v19-match-actions">
+            <button id="openTeamSelectBtn" type="button" class="v19-btn">Team Select</button>
+            <button id="openTacticsBtn" type="button" class="v19-btn">Tactics</button>
+          </div>
+          <div id="setupPicksNote" class="v19-picks-note">3-2-1-1 · BALANCED · MEDIUM PRESS</div>
+        </div>`;
+      if (swatchGrid && swatchGrid.parentNode) {
+        swatchGrid.classList.add('hidden');
+        swatchGrid.insertAdjacentHTML('beforebegin', matchupHtml);
+      } else {
+        const anchor = document.getElementById('subsInfo');
+        const box = anchor && anchor.closest('.v17-subs-box');
+        if (box && box.parentNode) box.insertAdjacentHTML('afterend', matchupHtml);
+        else app.insertAdjacentHTML('beforeend', matchupHtml);
+      }
+      const overlaysHtml = `
+        <div id="teamSelectOverlay" class="v19-overlay hidden" aria-hidden="true">
+          <div class="v19-panel">
+            <div class="v19-head">
+              <div><div class="v19-kicker">PRE-MATCH SETUP</div><h2 class="v19-title">Team Select</h2></div>
+              <button id="teamSelectCloseBtn" type="button" class="v19-btn">Back</button>
+            </div>
+            <div class="v19-slot-tabs">
+              <button id="teamSlotHome" type="button" class="v19-slot-tab"></button>
+              <button id="teamSlotAway" type="button" class="v19-slot-tab"></button>
+              <button id="randomAwayBtn" type="button" class="v19-btn v19-random">Random Opponent</button>
+            </div>
+            <div class="v19-team-layout">
+              <div id="teamGrid" class="v19-team-grid"></div>
+              <aside id="teamDetail" class="v19-detail"></aside>
+            </div>
+            <div class="v19-foot">
+              <button id="teamSelectBackBtn" type="button" class="v19-btn">Save &amp; Back</button>
+              <button id="teamSelectNextBtn" type="button" class="v19-btn primary">Continue to Tactics</button>
+            </div>
+          </div>
+        </div>
+        <div id="tacticsOverlay" class="v19-overlay hidden" aria-hidden="true">
+          <div class="v19-panel v19-panel-wide">
+            <div class="v19-head">
+              <div><div class="v19-kicker">PRE-MATCH SETUP</div><h2 class="v19-title">Tactics</h2></div>
+              <button id="tacticsCloseBtn" type="button" class="v19-btn">Back</button>
+            </div>
+            <div class="v19-slot-tabs">
+              <button id="tacticsTabHome" type="button" class="v19-slot-tab"></button>
+              <button id="tacticsTabAway" type="button" class="v19-slot-tab"></button>
+            </div>
+            <div class="v19-tactics-layout">
+              <div>
+                <div class="v19-section-title">Formation</div>
+                <div id="formationGrid" class="v19-formation-grid"></div>
+                <div class="v19-section-title">Mentality</div>
+                <div id="mentalityRow" class="v19-seg-row"></div>
+                <div id="mentalityHint" class="v19-hint"></div>
+                <div class="v19-section-title">Pressing</div>
+                <div id="pressingRow" class="v19-seg-row"></div>
+                <div id="pressingHint" class="v19-hint"></div>
+              </div>
+              <aside id="tacticsSummary" class="v19-detail"></aside>
+            </div>
+            <div class="v19-foot">
+              <button id="tacticsBackBtn" type="button" class="v19-btn">Save &amp; Back</button>
+              <button id="tacticsTeamsBtn" type="button" class="v19-btn">Team Select</button>
+              <button id="tacticsKickOffBtn" type="button" class="v19-btn primary">Kick Off Match</button>
+            </div>
+          </div>
+        </div>
+        <div id="countdownOverlay" class="v19-countdown" aria-hidden="true">
+          <div class="v19-countdown-card">
+            <div id="countdownLabel" class="v19-countdown-label">KICKOFF</div>
+            <div id="countdownNumber" class="v19-countdown-number">5</div>
+            <div id="countdownHint" class="v19-countdown-hint">GET READY</div>
+          </div>
+        </div>`;
+      app.insertAdjacentHTML('beforeend', overlaysHtml);
+    }
+    function formationCardHtml(f) {
+      const dots = f.slots.map(s => {
+        const left = 14 + ((s.nx + 0.70) / 0.70) * 72;
+        const top = 50 + s.ny * 44;
+        return `<span class="v19-pitch-dot pos-${s.position.toLowerCase()}" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%" title="${s.label}">${s.label}</span>`;
+      }).join('');
+      const defs = f.slots.filter(s => s.position === 'DEF').length;
+      const mids = f.slots.filter(s => s.position === 'MID' || s.position === 'AM').length;
+      const fwds = f.slots.filter(s => s.position === 'FWD').length;
+      return `<button type="button" class="v19-formation-card" data-formation="${f.id}">
+        <span class="v19-formation-top"><b>${f.name}</b><span>${defs}-${mids}-${fwds}</span></span>
+        <span class="v19-pitch"><span class="v19-pitch-gk" style="left:4%;top:50%">GK</span>${dots}</span>
+        <span class="v19-formation-note">${f.note}</span>
+      </button>`;
+    }
+    function buildV19UI() {
+      const grid = document.getElementById('teamGrid');
+      if (grid) {
+        grid.innerHTML = CREW_COLORS.map(team => `
+          <button type="button" class="v19-team-card" data-team-id="${team.id}">
+            ${v19TeamBadgeHtml(team)}
+            <span class="v19-team-card-info">
+              <span class="v19-team-card-name">${team.name}</span>
+              <span class="v19-team-card-kit">${v19KitChipsHtml(team)}<span>${team.pattern || 'solid'} kit</span></span>
+              <span class="v19-team-card-stats">${v19StatRowsHtml(team, true)}</span>
+            </span>
+          </button>`).join('');
+      }
+      const formationGrid = document.getElementById('formationGrid');
+      if (formationGrid) formationGrid.innerHTML = FORMATION_LIST.map(formationCardHtml).join('');
+      const mentalityRow = document.getElementById('mentalityRow');
+      if (mentalityRow) {
+        mentalityRow.innerHTML = Object.keys(TACTIC_MENTALITIES).map(key =>
+          `<button type="button" class="v19-seg-btn" data-mentality="${key}">${TACTIC_MENTALITIES[key].name}</button>`).join('');
+      }
+      const pressingRow = document.getElementById('pressingRow');
+      if (pressingRow) {
+        pressingRow.innerHTML = Object.keys(TACTIC_PRESSING).map(key =>
+          `<button type="button" class="v19-seg-btn" data-pressing="${key}">${TACTIC_PRESSING[key].name}</button>`).join('');
+      }
+    }
+    function refreshTeamSelectUI() {
+      const grid = document.getElementById('teamGrid');
+      if (!grid) return;
+      const home = teamOfSide('home'), away = teamOfSide('away');
+      const activeId = teamSelectSide === 'home' ? V19Session.homeTeamId : V19Session.awayTeamId;
+      const otherId = teamSelectSide === 'home' ? V19Session.awayTeamId : V19Session.homeTeamId;
+      const homeTab = document.getElementById('teamSlotHome'), awayTab = document.getElementById('teamSlotAway');
+      if (homeTab) { homeTab.innerHTML = `<span class="v19-tab-role">HOME TEAM</span><span class="v19-tab-name">${home.name}</span>`; homeTab.classList.toggle('active', teamSelectSide === 'home'); }
+      if (awayTab) { awayTab.innerHTML = `<span class="v19-tab-role">AWAY TEAM</span><span class="v19-tab-name">${away.name}</span>`; awayTab.classList.toggle('active', teamSelectSide === 'away'); }
+      grid.querySelectorAll('.v19-team-card').forEach(card => {
+        const id = card.dataset.teamId;
+        const sel = id === activeId;
+        card.classList.toggle('selected', sel);
+        card.classList.toggle('picked-other', id === otherId);
+        card.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      });
+      const detail = document.getElementById('teamDetail');
+      const activeTeam = teamSelectSide === 'home' ? home : away;
+      if (detail) {
+        detail.innerHTML = `
+          <div class="v19-detail-role">SELECTING ${teamSelectSide.toUpperCase()} TEAM</div>
+          <div class="v19-detail-head">${v19TeamBadgeHtml(activeTeam)}<div><div class="v19-detail-name">${activeTeam.name}</div><div class="v19-detail-kit">${v19KitChipsHtml(activeTeam)}<span>shirt · shorts · trim</span></div></div></div>
+          <div class="v19-detail-stats">${v19StatRowsHtml(activeTeam, false)}</div>
+          <p class="v19-detail-note">Kit colours show on the 3D players and the HUD. Stats slightly change pace, shot power and accuracy, pass accuracy, tackle strength and stamina. Tap another team to change it. Picking a team already used on the other side swaps them.</p>`;
+      }
+    }
+    function refreshTacticsUI() {
+      const formationGrid = document.getElementById('formationGrid');
+      if (!formationGrid) return;
+      const home = teamOfSide('home'), away = teamOfSide('away');
+      const homeTab = document.getElementById('tacticsTabHome'), awayTab = document.getElementById('tacticsTabAway');
+      if (homeTab) { homeTab.innerHTML = `<span class="v19-tab-role">HOME · YOU</span><span class="v19-tab-name">${home.name}</span>`; homeTab.classList.toggle('active', tacticsSide === 'home'); }
+      if (awayTab) { awayTab.innerHTML = `<span class="v19-tab-role">AWAY · OPPONENT</span><span class="v19-tab-name">${away.name}</span>`; awayTab.classList.toggle('active', tacticsSide === 'away'); }
+      const t = tacticsFor(tacticsSide);
+      const activeTeam = tacticsSide === 'home' ? home : away;
+      const f = FORMATIONS[t.formation] || FORMATIONS.f3211;
+      const m = TACTIC_MENTALITIES[t.mentality], p = TACTIC_PRESSING[t.pressing];
+      formationGrid.querySelectorAll('.v19-formation-card').forEach(card => card.classList.toggle('selected', card.dataset.formation === t.formation));
+      const mRow = document.getElementById('mentalityRow');
+      if (mRow) mRow.querySelectorAll('.v19-seg-btn').forEach(btn => btn.classList.toggle('selected', btn.dataset.mentality === t.mentality));
+      const pRow = document.getElementById('pressingRow');
+      if (pRow) pRow.querySelectorAll('.v19-seg-btn').forEach(btn => btn.classList.toggle('selected', btn.dataset.pressing === t.pressing));
+      const mh = document.getElementById('mentalityHint'); if (mh) mh.textContent = m.desc;
+      const ph = document.getElementById('pressingHint'); if (ph) ph.textContent = p.desc;
+      const summary = document.getElementById('tacticsSummary');
+      if (summary) {
+        const otherSide = tacticsSide === 'home' ? 'away' : 'home';
+        const otherTeam = otherSide === 'home' ? home : away;
+        const ot = tacticsFor(otherSide);
+        summary.innerHTML = `
+          <div class="v19-detail-role">EDITING ${tacticsSide.toUpperCase()} · ${activeTeam.name}</div>
+          <div class="v19-detail-head">${v19TeamBadgeHtml(activeTeam)}<div><div class="v19-detail-name">${activeTeam.name}</div><div class="v19-detail-kit">${v19KitChipsHtml(activeTeam)}<span>tactics: ${f.name} · ${m.name} · ${p.name} press</span></div></div></div>
+          <div class="v19-summary-row"><span>Formation</span><b>${f.name}</b></div>
+          <div class="v19-summary-row"><span>Mentality</span><b>${m.name}</b></div>
+          <div class="v19-summary-row"><span>Pressing</span><b>${p.name}</b></div>
+          <div class="v19-summary-divider"></div>
+          <div class="v19-detail-role">OTHER SIDE · ${otherTeam.name}</div>
+          <div class="v19-summary-row"><span>Formation</span><b>${FORMATIONS[ot.formation].name}</b></div>
+          <div class="v19-summary-row"><span>Mentality</span><b>${TACTIC_MENTALITIES[ot.mentality].name}</b></div>
+          <div class="v19-summary-row"><span>Pressing</span><b>${TACTIC_PRESSING[ot.pressing].name}</b></div>
+          <p class="v19-detail-note">This is an 8v8 pitch with 7 outfield players. Formation cards show the real 8v8 shape under each name. Your choices apply to the next kickoff and stay for this session.</p>`;
+      }
+    }
+    function refreshPreMatchLineupForPicks() {
+      if (!isPreMatchSetup()) return;
+      gameState.__freshLineup = true;
+      resetPositionsForKickoff('home');
+      replay.frames = [];
+      for (const p of players) p.positionLabel = slotLabelOf(p);
+      updateHUD();
+      menuNeedsDraw = true;
+    }
+    function setTeamForSide(side, teamId) {
+      if (side !== 'home' && side !== 'away') return false;
+      if (!validTeamId(teamId)) return false;
+      const other = side === 'home' ? 'away' : 'home';
+      if (V19Session[other + 'TeamId'] === teamId) V19Session[other + 'TeamId'] = V19Session[side + 'TeamId'];
+      V19Session[side + 'TeamId'] = teamId;
+      applySessionToGame();
+      saveV19Session();
+      refreshSetupUI();
+      refreshTeamSelectUI();
+      updateHUD();
+      menuNeedsDraw = true;
+      return true;
+    }
+    function randomOpponentTeam() {
+      const pool = CREW_COLORS.filter(t => t.id !== V19Session.homeTeamId);
+      const pick = pool[Math.floor(Math.random() * pool.length)] || CREW_COLORS[1];
+      return setTeamForSide('away', pick.id);
+    }
+    function setTacticsForSide(side, patch) {
+      if (side !== 'home' && side !== 'away') return false;
+      patch = patch || {};
+      const t = V19Session.tactics[side];
+      let formationChanged = false;
+      if (validFormationId(patch.formation) && patch.formation !== t.formation) {
+        t.formation = patch.formation;
+        formationChanged = true;
+      }
+      if (TACTIC_MENTALITIES[patch.mentality]) t.mentality = patch.mentality;
+      if (TACTIC_PRESSING[patch.pressing]) t.pressing = patch.pressing;
+      applySessionToGame(formationChanged ? { clearOverrides: true } : {});
+      saveV19Session();
+      if (formationChanged) {
+        if (isPreMatchSetup()) refreshPreMatchLineupForPicks();
+        else {
+          for (const p of players) p.positionLabel = slotLabelOf(p);
+          updateHUD();
+          menuNeedsDraw = true;
+        }
+      }
+      refreshSetupUI();
+      refreshTacticsUI();
+      return true;
+    }
+    function openTeamSelectOverlay() {
+      if (hasStartedMatchNow()) return;
+      closeV19Overlays();
+      teamSelectSide = 'home';
+      const el = document.getElementById('teamSelectOverlay');
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.setAttribute('aria-hidden', 'false');
+      refreshTeamSelectUI();
+    }
+    function openTacticsOverlay(side) {
+      if (hasStartedMatchNow()) return;
+      closeV19Overlays();
+      tacticsSide = side === 'away' ? 'away' : 'home';
+      const el = document.getElementById('tacticsOverlay');
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.setAttribute('aria-hidden', 'false');
+      refreshTacticsUI();
+    }
+    function bindV19UI() {
+      const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+      on('openTeamSelectBtn', () => { if (!hasStartedMatchNow()) { sfx.unlock(); openTeamSelectOverlay(); } });
+      on('openTacticsBtn', () => { if (!hasStartedMatchNow()) { sfx.unlock(); openTacticsOverlay('home'); } });
+      on('teamSelectCloseBtn', () => { closeV19Overlays(); refreshSetupUI(); });
+      on('teamSelectBackBtn', () => { closeV19Overlays(); refreshSetupUI(); });
+      on('teamSelectNextBtn', () => { openTacticsOverlay('home'); });
+      on('randomAwayBtn', () => { sfx.unlock(); randomOpponentTeam(); refreshTeamSelectUI(); });
+      on('teamSlotHome', () => { teamSelectSide = 'home'; refreshTeamSelectUI(); });
+      on('teamSlotAway', () => { teamSelectSide = 'away'; refreshTeamSelectUI(); });
+      on('tacticsCloseBtn', () => { closeV19Overlays(); refreshSetupUI(); });
+      on('tacticsBackBtn', () => { closeV19Overlays(); refreshSetupUI(); });
+      on('tacticsTeamsBtn', () => { openTeamSelectOverlay(); });
+      on('tacticsKickOffBtn', () => { sfx.unlock(); closeV19Overlays(); resetMatch(true); });
+      on('tacticsTabHome', () => { tacticsSide = 'home'; refreshTacticsUI(); });
+      on('tacticsTabAway', () => { tacticsSide = 'away'; refreshTacticsUI(); });
+      const grid = document.getElementById('teamGrid');
+      if (grid) grid.addEventListener('click', (e) => {
+        const card = e.target.closest('.v19-team-card');
+        if (!card) return;
+        sfx.unlock();
+        setTeamForSide(teamSelectSide, card.dataset.teamId);
+        refreshTeamSelectUI();
+      });
+      const formGrid = document.getElementById('formationGrid');
+      if (formGrid) formGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.v19-formation-card');
+        if (!card) return;
+        sfx.unlock();
+        setTacticsForSide(tacticsSide, { formation: card.dataset.formation });
+      });
+      const mRow = document.getElementById('mentalityRow');
+      if (mRow) mRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mentality]');
+        if (!btn) return;
+        sfx.unlock();
+        setTacticsForSide(tacticsSide, { mentality: btn.dataset.mentality });
+      });
+      const pRow = document.getElementById('pressingRow');
+      if (pRow) pRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pressing]');
+        if (!btn) return;
+        sfx.unlock();
+        setTacticsForSide(tacticsSide, { pressing: btn.dataset.pressing });
+      });
+    }
+    function updateCountdownUI() {
+      const cd = gameState.countdown;
+      const overlay = document.getElementById('countdownOverlay');
+      if (!overlay) return;
+      const on = !!(cd && cd.active && gameState.phase === 'countdown');
+      overlay.classList.toggle('show', on);
+      overlay.setAttribute('aria-hidden', on ? 'false' : 'true');
+      if (!on) return;
+      const num = Math.max(1, Math.min(99, Math.ceil(cd.time - 0.000001)));
+      const numEl = document.getElementById('countdownNumber');
+      const labEl = document.getElementById('countdownLabel');
+      const hintEl = document.getElementById('countdownHint');
+      if (labEl) {
+        labEl.textContent = cd.label || 'KICKOFF';
+        labEl.style.color = cd.kind === 'pause' ? '#facc15' : cd.kind === 'golden' ? '#fbbf24' : '#38bdf8';
+      }
+      if (numEl) {
+        numEl.textContent = String(num);
+        if (numEl.dataset.num !== String(num)) {
+          numEl.dataset.num = String(num);
+          numEl.classList.remove('pop');
+          void numEl.offsetWidth;
+          numEl.classList.add('pop');
+        }
+      }
+      if (hintEl) hintEl.textContent = cd.kind === 'pause' ? 'PLAY RESUMES IN' : cd.kind === 'golden' ? 'NEXT GOAL WINS' : 'GET READY';
+    }
+
+    function buildColorSwatchesLegacy() {
       const homeContainer = document.getElementById('homeSwatches');
       const awayContainer = document.getElementById('awaySwatches');
       homeContainer.innerHTML = '';
@@ -5345,6 +6074,29 @@
       document.getElementById('closeMenuBtn').classList.toggle('hidden', !hasStartedMatch || gameState.phase === 'gameover');
       document.getElementById('startMatchBtn').textContent = hasStartedMatch && gameState.phase !== 'gameover' ? 'Continue Match' : 'Kick Off Match';
 
+      // V19: main menu matchup summary + Team Select / Tactics buttons
+      const homeTeamEl = document.getElementById('homeTeamName');
+      if (homeTeamEl) {
+        const homeTeam = teamOfSide('home'), awayTeam = teamOfSide('away');
+        updateBadgeEl(document.getElementById('homeTeamBadge'), homeTeam);
+        updateBadgeEl(document.getElementById('awayTeamBadge'), awayTeam);
+        homeTeamEl.textContent = homeTeam.name;
+        const awayTeamEl = document.getElementById('awayTeamName');
+        if (awayTeamEl) awayTeamEl.textContent = awayTeam.name;
+        const hk = document.getElementById('homeTeamKit'), ak = document.getElementById('awayTeamKit');
+        if (hk) hk.innerHTML = v19KitChipsHtml(homeTeam);
+        if (ak) ak.innerHTML = v19KitChipsHtml(awayTeam);
+        const teamBtn = document.getElementById('openTeamSelectBtn'), tacBtn = document.getElementById('openTacticsBtn');
+        if (teamBtn) teamBtn.disabled = hasStartedMatch;
+        if (tacBtn) tacBtn.disabled = hasStartedMatch;
+        const noteEl = document.getElementById('setupPicksNote');
+        if (noteEl) {
+          const form = formationFor('home'), th = tacticsFor('home');
+          const pickTxt = `${form.name} · ${TACTIC_MENTALITIES[th.mentality].name.toUpperCase()} · ${TACTIC_PRESSING[th.pressing].name.toUpperCase()} PRESS`;
+          noteEl.textContent = hasStartedMatch ? `IN PLAY · ${pickTxt} · TEAMS AND TACTICS LOCK AT KICKOFF` : `YOUR TACTICS · ${pickTxt}`;
+        }
+      }
+
       // V17: pause menu Subs section state
       const subsInfoEl = document.getElementById('subsInfo');
       const openSubsEl = document.getElementById('openSubsBtn');
@@ -5370,10 +6122,16 @@
         menuNeedsDraw = true;
         updateHUD();
       } else {
+        const wasOpen = !overlay.classList.contains('hidden');
         overlay.classList.add('hidden');
         closeSubsPanel();
+        closeV19Overlays();
         if (gameState.phase === 'menu') {
-          gameState.phase = 'playing';
+          startCountdown('KICKOFF', 'match', COUNTDOWN_LENGTH);
+        } else if (wasOpen && gameState.phase === 'playing') {
+          // V19: resuming from pause starts a short GET READY countdown.
+          // If a countdown was already running when the menu opened, it simply continues.
+          startCountdown('GET READY', 'pause', COUNTDOWN_LENGTH);
         }
       }
     }
@@ -5400,6 +6158,7 @@
       sfx.unlock();
       if (e.code === 'Escape') {
         e.preventDefault();
+        if (isV19OverlayOpen()) { closeV19Overlays(); refreshSetupUI(); return; }
         if (subsPanelOpen()) { closeSubsPanel(); refreshSetupUI(); return; }
         togglePauseMenu();
         return;
@@ -6251,7 +7010,8 @@
       const clampY = v => Math.max(-PITCH.halfWid + 34, Math.min(PITCH.halfWid - 34, v));
       const ownGoalDir = p.team === 'home' ? -1 : 1;
       const gk = p.role === 'gk';
-      const base = FORMATION[p.slot] || FORMATION[0];
+      const restartForm = formationFor(p.team).slots;
+      const base = restartForm[p.slot] || restartForm[0];
       const formX = (p.team === 'home' ? 1 : -1) * base.nx * PITCH.halfLen;
       const formY = (p.team === 'home' ? 1 : -1) * base.ny * PITCH.halfWid;
 
@@ -7018,8 +7778,7 @@
         replay.frames = [];
         if (checkMatchEndConditions()) return;
         resetPositionsForKickoff(gameState.lastScorer === 'home' ? 'away' : 'home');
-        gameState.phase = 'playing';
-        sfx.playWhistle(false);
+        startCountdown('KICKOFF', 'goal', COUNTDOWN_LENGTH);
         return;
       }
       [ball.x, ball.y, ball.z, ball.vx, ball.vy] = f.b;
@@ -7038,6 +7797,20 @@
       const setupVisible = !document.getElementById('setupOverlay').classList.contains('hidden');
       if (setupVisible) {
         updateCameraTracking(dt);
+        return;
+      }
+
+      // V19 countdown: players and ball stay frozen; no stamina drain, no match clock, no matchElapsed.
+      // The setup overlay check above already pauses the countdown while the pause menu is open.
+      if (gameState.phase === 'countdown') {
+        const cd = gameState.countdown;
+        if (cd && cd.active) {
+          cd.time = Math.max(0, cd.time - dt);
+          if (cd.time <= 0) endCountdown();
+          else { updateCountdownUI(); updateHUD(); updateCameraTracking(dt); }
+        } else {
+          gameState.phase = 'playing';
+        }
         return;
       }
 
@@ -7099,8 +7872,8 @@
           if (gameState.clock === 0) {
             if (gameState.score.home === gameState.score.away) {
               gameState.goldenGoal = true;
-              showBanner('GOLDEN GOAL!', 'NEXT GOAL WINS THE MATCH', '#facc15', 2.0);
-              sfx.playWhistle(false);
+              startCountdown('GOLDEN GOAL', 'golden', COUNTDOWN_LENGTH);
+              return;
             } else {
               finishMatch();
               return;
@@ -7204,8 +7977,14 @@
     });
 
     window.addEventListener('DOMContentLoaded', () => {
+      loadV19Session();
+      injectV19UI();
+      buildV19UI();
+      bindV19UI();
+      applySessionToGame({ clearOverrides: true });
       resizeCanvas();
-      buildColorSwatches();
+      refreshTeamSelectUI();
+      refreshTacticsUI();
       resetMatch(false);
       window.requestAnimationFrame(mainLoop);
     });
