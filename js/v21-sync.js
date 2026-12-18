@@ -36,6 +36,7 @@ function v21BuildSnapshot() {
       ball.owner ? ball.owner.id : null, ball.lastTouchTeam || null, ball.lastTouchPlayerId || null,
       v21R2(ball.pickupCooldown || 0)
     ],
+    bspin: v21R2(ball.spin || 0),
     refr: [v21R1(referee.x), v21R1(referee.y), v21R2(referee.facingX), v21R2(referee.facingY), v21R2(referee.animPhase || 0)],
     pl: players.map(p => V21_P_FIELDS.map(f => {
       const v = p[f];
@@ -227,7 +228,7 @@ function v21GuestApplySnapshot(snap) {
       if (f === 'y') { ty = v21Num(v); continue; }
       if (f === 'skillType' || f === 'id' || f === 'team' || f === 'role' || f === 'position' || f === 'name') {
         p[f] = v == null ? (f === 'skillType' ? null : '') : v;
-      } else if (f === 'sprintActive' || f === 'sprintLocked' || f === 'jockeying') {
+      } else if (f === 'sprintActive' || f === 'sprintLocked' || f === 'jockeying' || f === 'shield' || f === 'shielding') {
         p[f] = !!v;
       } else {
         p[f] = v21Num(v);
@@ -263,7 +264,7 @@ function v21GuestApplySnapshot(snap) {
   ball.lastTouchTeam = b[7] || null;
   ball.lastTouchPlayerId = b[8] || null;
   ball.pickupCooldown = v21Num(b[9], 0);
-  ball.spin = 0;
+  ball.spin = v21Num(snap.bspin, 0);
   if (!ball.trail) ball.trail = [];
   if (snap.refr) {
     referee.x = v21Num(snap.refr[0]); referee.y = v21Num(snap.refr[1]);

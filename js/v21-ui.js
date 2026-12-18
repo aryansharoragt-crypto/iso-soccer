@@ -9,7 +9,7 @@ function v21InjectUI() {
     <div id="onlineOverlay" class="v21-online-overlay hidden" aria-hidden="true">
       <div class="v21-online-panel">
         <div class="v21-online-head">
-          <div><div class="v19-kicker">ONLINE PLAY · V21</div><h2 class="v19-title">Online Match</h2></div>
+          <div><div class="v19-kicker">ONLINE PLAY · V22</div><h2 class="v19-title">Online Match</h2></div>
           <button id="onlineCloseBtn" type="button" class="v19-btn">Back</button>
         </div>
         <div class="v21-conn">
@@ -310,8 +310,8 @@ function v21BindUI() {
 function injectV21UI() { v21InjectUI(); }
 function bindV21UI() { v21BindUI(); }
 
-window.ISO_V21 = Object.assign(window.ISO_V20 || {}, {
-  version: 'V21',
+window.ISO_V22 = Object.assign(window.ISO_V21 || window.ISO_V20 || {}, {
+  version: 'V22',
   onlineTransport: 'supabase-realtime-broadcast-presence',
   supabaseProjectUrl: V21_SUPABASE_URL,
   online: {
@@ -337,4 +337,6 @@ window.ISO_V21 = Object.assign(window.ISO_V20 || {}, {
     _net: Net
   }
 });
-if (window.ISO_V17) window.ISO_V17.version = 'V21';
+// V22 keeps the V21 global as an alias so older checks keep resolving the online API.
+window.ISO_V21 = window.ISO_V22;
+if (window.ISO_V17) window.ISO_V17.version = 'V22';

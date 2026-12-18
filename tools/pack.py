@@ -4,7 +4,7 @@
 Usage:
     python tools/pack.py [output.html]
 
-    output.html   where to write the packed file (default: six_rings_iso_v21.html next to index.html)
+    output.html   where to write the packed file (default: six_rings_iso_v22.html next to index.html)
 
 How it works
 ------------
@@ -23,7 +23,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(ROOT, 'index.html')
-DEFAULT_OUT = os.path.join(ROOT, 'six_rings_iso_v21.html')
+DEFAULT_OUT = os.path.join(ROOT, 'six_rings_iso_v22.html')
 
 LINK_RE = re.compile(r'<link\b[^>]*>')
 SCRIPT_RE = re.compile(r'<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*</script>')

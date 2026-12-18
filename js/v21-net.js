@@ -13,7 +13,10 @@ const V21_P_FIELDS = [
   'x', 'y', 'vx', 'vy', 'facingX', 'facingY', 'animPhase',
   'kickTimer', 'kickMaxTimer', 'kickPower', 'skillTimer', 'skillType', 'skillDur',
   'slideTimer', 'slideCooldown', 'tackleCooldown', 'stumbleTimer', 'diveTimer', 'diveDirY',
-  'stamina', 'staminaRate', 'sprintActive', 'sprintLocked', 'jockeying'
+  'stamina', 'staminaRate', 'sprintActive', 'sprintLocked', 'jockeying',
+  // V22 movement / first touch / physicality state for matching physics in both browsers
+  'gkRecoverTimer', 'firstTouchTimer', 'firstTouchPower', 'firstTouchSide',
+  'effortTouchTimer', 'effortTouchPower', 'turnLean', 'brakeLean', 'shield', 'shielding'
 ];
 
 const Net = {

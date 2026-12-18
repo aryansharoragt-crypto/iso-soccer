@@ -1034,6 +1034,19 @@
       rotBone(rig, 'lowerarm_l', 'x', tk[2]); rotBone(rig, 'lowerarm_r', 'x', tk[2]);
     }
 
+    // V22: subtle body lean into turns, braking and acceleration (turnLean / brakeLean are synced online).
+    const leanSpeed = Math.hypot(p.vx, p.vy);
+    if (leanSpeed > 40 && rig.lock <= 0 && !rig.diving && !rig.slideActive && p.role !== 'gk' && gameState.phase !== 'goal_celebration') {
+      const sideVel = p.vx * p.facingY - p.vy * p.facingX;
+      const fwdVel = p.vx * p.facingX + p.vy * p.facingY;
+      const amt = Math.min(1, leanSpeed / 270);
+      const turnLean = typeof p.turnLean === 'number' ? p.turnLean : 0;
+      const brakeLean = typeof p.brakeLean === 'number' ? p.brakeLean : 0;
+      const leanRoll = Math.max(-0.20, Math.min(0.20, (sideVel / 260) * 0.16 + turnLean * 0.075)) * amt;
+      roll += leanRoll;
+      pitch += Math.max(-0.03, Math.min(0.11, (fwdVel >= 0 ? 0.045 : -0.02) * amt + brakeLean * 0.075 * (fwdVel >= 0 ? 1 : -0.4)));
+    }
+
     mw.position.set(xOff, BASE_Y + yOff, zOff);
     mw.rotation.set(pitch, 0, roll);
   }
