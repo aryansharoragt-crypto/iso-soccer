@@ -30,6 +30,13 @@
   let frameNo = 0;
   let _shadowGradN = null, _shadowGradD = null;
   const _riOpts = { loop: true, fade: 0.2, speed: 1 };
+  // V23: per-frame constants hoisted out of the hot pose code (same values, no per-frame allocation)
+  const LAYER_KEYS = ['slide', 'dive', 'kSlide', 'cheer', 'dejected', 'jockey', 'gkReady', 'gkHold', 'dribble', 'idleLook', 'breath'];
+  const GK_READY_V = [0.06, 0.02, 0.10, 0.0];
+  const GK_HOLD_V = [0.22, 0.14, 0.55, 0.06];
+  const _c01 = v => Math.max(0, Math.min(1, v));
+  const _smooth01 = (a, b, x) => { const u = _c01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+  const _isoScratchA = { x: 0, y: 0, scaleFactor: 0, depth: 0, visible: false };
   // V16: three.js builds each skeleton's bone texture on its first render and that consumes Math.random
   // (UUID draws). A rig hidden by culling still gets its bone textures built now, so the number of
   // random draws stays the same as V15, where every rig is rendered.
@@ -583,7 +590,8 @@
       prevStumble: p.stumbleTimer || 0, slideActive: false, diving: false, headerCd: 0, turnCd: 0, runPhase: Math.random() * 6,
       phase: Math.random() * 6.28, bones, axes, showcase: null, showcaseDirty: false, kitKey: '', diveDirLocal: 1, diveT: 0, diveDur: 0.84, diveCd: 0,
       genMeshes, hair, beard, decals: [decalPair], materials: [bodyMat, jMat, sMat, soMat, bMat],
-      tgt: { slide: 0, dive: 0, kSlide: 0, cheer: 0, dejected: 0, jockey: 0, gkReady: 0, gkHold: 0, dribble: 0, idleLook: 0, breath: 0 }
+      tgt: { slide: 0, dive: 0, kSlide: 0, cheer: 0, dejected: 0, jockey: 0, gkReady: 0, gkHold: 0, dribble: 0, idleLook: 0, breath: 0 },
+      boneList: Object.keys(bones).map(k => bones[k]), basePose: null, boneTexDone: false, kitKeyBase: ''
     };
     return rig;
   }
@@ -689,9 +697,10 @@
 
     // restore the clean clip pose from last frame so procedural layers never stack up
     if (rig.basePose) {
-      for (const n in rig.basePose) {
-        const q = rig.basePose[n], b = rig.bones[n];
-        if (b) b.quaternion.set(q[0], q[1], q[2], q[3]);
+      const bl = rig.boneList, bp = rig.basePose;
+      for (let bi = 0; bi < bl.length; bi++) {
+        const q = bl[bi].quaternion, k = bi * 4;
+        q.set(bp[k], bp[k + 1], bp[k + 2], bp[k + 3]);
       }
     }
     rig.mixer.update(dt);
@@ -809,7 +818,7 @@
 
     // procedural layer targets (V16: reuse one object per rig)
     const tgt = rig.tgt;
-    for (const key in tgt) tgt[key] = 0;
+    for (let li = 0; li < LAYER_KEYS.length; li++) tgt[LAYER_KEYS[li]] = 0;
     if (celebrating) {
       if (isScorer) {
         const prog = 1 - clamp(gameState.celebrationTimer / 2.5, 0, 1);
@@ -830,8 +839,8 @@
     if (hasBall && speed > 35 && !celebrating) tgt.dribble = 1;
     if (rig.current === 'idle' && rig.lock <= 0 && !celebrating && !gk && speed < 22) tgt.idleLook = 1;
     if (rig.current === 'idle' && rig.lock <= 0) tgt.breath = 1;
-    const k = 1 - Math.exp(-dt * 10);
-    for (const key in tgt) {
+    for (let li = 0; li < LAYER_KEYS.length; li++) {
+      const key = LAYER_KEYS[li];
       const rate = (key === 'slide' || key === 'dive') ? 16 : (key === 'kSlide' || key === 'cheer' ? 12 : 10);
       L[key] = lerp(L[key], tgt[key], 1 - Math.exp(-dt * rate));
     }
@@ -840,12 +849,12 @@
 
     rig.runPhase += dt * (4.2 + Math.min(260, speed) * 0.034);
     // save the clean clip pose before adding the procedural layers
-    if (!rig.basePose) rig.basePose = {};
-    for (const n in rig.bones) {
-      const q = rig.bones[n].quaternion;
-      let a = rig.basePose[n];
-      if (!a) a = rig.basePose[n] = [0, 0, 0, 1];
-      a[0] = q.x; a[1] = q.y; a[2] = q.z; a[3] = q.w;
+    const bl = rig.boneList;
+    if (!rig.basePose) rig.basePose = new Float64Array(bl.length * 4);
+    const bp = rig.basePose;
+    for (let bi = 0; bi < bl.length; bi++) {
+      const q = bl[bi].quaternion, k = bi * 4;
+      bp[k] = q.x; bp[k + 1] = q.y; bp[k + 2] = q.z; bp[k + 3] = q.w;
     }
     applyPose(rig, p, dt, now);
 
@@ -939,20 +948,18 @@
       rotBone(rig, 'spine_02', 'x', 0.14 * gr);
       rotBone(rig, 'thigh_l', 'x', -0.22 * gr); rotBone(rig, 'calf_l', 'x', 0.44 * gr);
       rotBone(rig, 'thigh_r', 'x', -0.20 * gr); rotBone(rig, 'calf_r', 'x', 0.46 * gr);
-      const gv = [0.06, 0.02, 0.10, 0.0];
-      rotBone(rig, 'upperarm_l', 'x', gv[0] * gr); rotBone(rig, 'upperarm_r', 'x', gv[0] * gr);
-      rotBone(rig, 'upperarm_l', 'z', -gv[1] * gr); rotBone(rig, 'upperarm_r', 'z', gv[1] * gr);
-      rotBone(rig, 'lowerarm_l', 'x', gv[2] * gr); rotBone(rig, 'lowerarm_r', 'x', gv[2] * gr);
-      rotBone(rig, 'lowerarm_l', 'z', -gv[3] * gr); rotBone(rig, 'lowerarm_r', 'z', gv[3] * gr);
+      rotBone(rig, 'upperarm_l', 'x', GK_READY_V[0] * gr); rotBone(rig, 'upperarm_r', 'x', GK_READY_V[0] * gr);
+      rotBone(rig, 'upperarm_l', 'z', -GK_READY_V[1] * gr); rotBone(rig, 'upperarm_r', 'z', GK_READY_V[1] * gr);
+      rotBone(rig, 'lowerarm_l', 'x', GK_READY_V[2] * gr); rotBone(rig, 'lowerarm_r', 'x', GK_READY_V[2] * gr);
+      rotBone(rig, 'lowerarm_l', 'z', -GK_READY_V[3] * gr); rotBone(rig, 'lowerarm_r', 'z', GK_READY_V[3] * gr);
     }
     const gh = L.gkHold;
     if (gh > 0.002) {
       yOff -= 0.035 * UNIT * gh;
-      const hv = [0.22, 0.14, 0.55, 0.06];
-      rotBone(rig, 'upperarm_l', 'x', hv[0] * gh); rotBone(rig, 'upperarm_r', 'x', hv[0] * gh);
-      rotBone(rig, 'upperarm_l', 'z', -hv[1] * gh); rotBone(rig, 'upperarm_r', 'z', hv[1] * gh);
-      rotBone(rig, 'lowerarm_l', 'x', hv[2] * gh); rotBone(rig, 'lowerarm_r', 'x', hv[2] * gh);
-      rotBone(rig, 'lowerarm_l', 'z', -hv[3] * gh); rotBone(rig, 'lowerarm_r', 'z', hv[3] * gh);
+      rotBone(rig, 'upperarm_l', 'x', GK_HOLD_V[0] * gh); rotBone(rig, 'upperarm_r', 'x', GK_HOLD_V[0] * gh);
+      rotBone(rig, 'upperarm_l', 'z', -GK_HOLD_V[1] * gh); rotBone(rig, 'upperarm_r', 'z', GK_HOLD_V[1] * gh);
+      rotBone(rig, 'lowerarm_l', 'x', GK_HOLD_V[2] * gh); rotBone(rig, 'lowerarm_r', 'x', GK_HOLD_V[2] * gh);
+      rotBone(rig, 'lowerarm_l', 'z', -GK_HOLD_V[3] * gh); rotBone(rig, 'lowerarm_r', 'z', GK_HOLD_V[3] * gh);
       rotBone(rig, 'spine_02', 'x', 0.08 * gh);
       rotBone(rig, 'Head', 'x', 0.08 * gh);
     }
@@ -962,16 +969,14 @@
     if (dv > 0.002) {
       const dir = rig.diveDirLocal || 1;
       const t = rig.diveT || 0;
-      const c01 = v => Math.max(0, Math.min(1, v));
-      const sm = (a, b, x) => { const u = c01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
-      const push = sm(0.00, 0.16, t);
-      const air = sm(0.12, 0.36, t);
-      const land = sm(0.40, 0.52, t);
-      const lie = sm(0.52, 0.66, t);
-      const armW = sm(0.05, 0.30, t);
+      const push = _smooth01(0.00, 0.16, t);
+      const air = _smooth01(0.12, 0.36, t);
+      const land = _smooth01(0.40, 0.52, t);
+      const lie = _smooth01(0.52, 0.66, t);
+      const armW = _smooth01(0.05, 0.30, t);
       const rollAng = (0.30 * push + 1.10 * air + 0.10 * land) * dv;
       roll -= dir * rollAng;
-      const airArc = Math.sin(Math.PI * c01((t - 0.08) / 0.34));
+      const airArc = Math.sin(Math.PI * _c01((t - 0.08) / 0.34));
       yOff += (0.16 * air + 0.02 * push + 0.10 * airArc) * UNIT * dv;
       xOff -= dir * 0.55 * UNIT * air * dv;
       rotBone(rig, 'upperarm_l', 'z', 2.62 * armW * dv);
@@ -1028,10 +1033,9 @@
 
     // relaxed outfield idle: a light tuck to bring the waiting-clip arms closer to the sides
     if (rig.current === 'idle' && rig.lock <= 0 && !rig.diving && !rig.slideActive && p.role !== 'gk' && gameState.phase !== 'goal_celebration') {
-      const tk = [0, 0.20, 0];
-      rotBone(rig, 'upperarm_l', 'x', tk[0]); rotBone(rig, 'upperarm_r', 'x', tk[0]);
-      rotBone(rig, 'upperarm_l', 'z', -tk[1]); rotBone(rig, 'upperarm_r', 'z', tk[1]);
-      rotBone(rig, 'lowerarm_l', 'x', tk[2]); rotBone(rig, 'lowerarm_r', 'x', tk[2]);
+      rotBone(rig, 'upperarm_l', 'x', 0); rotBone(rig, 'upperarm_r', 'x', 0);
+      rotBone(rig, 'upperarm_l', 'z', -0.20); rotBone(rig, 'upperarm_r', 'z', 0.20);
+      rotBone(rig, 'lowerarm_l', 'x', 0); rotBone(rig, 'lowerarm_r', 'x', 0);
     }
 
     // V22: subtle body lean into turns, braking and acceleration (turnLean / brakeLean are synced online).
@@ -1068,7 +1072,7 @@
     for (let i = 0; i < total; i++) {
       const p = i < count ? players[i] : referee;
       const rig = rigs.get(p.id);
-      const iso = worldToIso(p.x, p.y, 0.5);
+      const iso = worldToIsoInto(_isoScratchA, p.x, p.y, 0.5);
       if (!iso.visible) continue;
       const f = iso.scaleFactor;
       const down = rig && (rig.slideActive || (gameState.phase === 'goal_celebration' && rig.layer.kSlide > 0.4));
@@ -1096,7 +1100,7 @@
     if (benchShadowList) {
       for (let i = 0; i < benchShadowList.length; i++) {
         const bp = benchShadowList[i];
-        const bIso = worldToIso(bp.x, bp.y, 0.5);
+        const bIso = worldToIsoInto(_isoScratchA, bp.x, bp.y, 0.5);
         if (!bIso.visible) continue;
         const bf = bIso.scaleFactor;
         const brx = 25 * bf;
@@ -1177,9 +1181,13 @@
     for (let i = 0; i < actorsBuf.length; i++) {
       const p = actorsBuf[i];
       let rig = rigs.get(p.id);
-      const key = kitKeyBase + '/' + p.team + '/' + p.role;
-      if (rig && (rig.p !== p || rig.kitKey !== key)) { disposeRig(rig); rigs.delete(p.id); rig = null; }
-      if (!rig) { rig = createRig(p); rig.kitKey = key; rigs.set(p.id, rig); }
+      // V23: the kit key string is only built when the rig is new, changed, or the team colours changed.
+      if (rig && (rig.p !== p || rig.kitKeyBase !== kitKeyBase)) {
+        const key = kitKeyBase + '/' + p.team + '/' + p.role;
+        if (rig.p !== p || rig.kitKey !== key) { disposeRig(rig); rigs.delete(p.id); rig = null; }
+        else rig.kitKeyBase = kitKeyBase;
+      }
+      if (!rig) { rig = createRig(p); rig.kitKey = kitKeyBase + '/' + p.team + '/' + p.role; rig.kitKeyBase = kitKeyBase; rigs.set(p.id, rig); }
     }
     if (rigs.size > actorsBuf.length) {
       for (const [id, rig] of rigs) {
@@ -1197,12 +1205,12 @@
       const rig = rigs.get(p.id); if (!rig) continue;
       rig.p = p;
       // V16: hide rigs that are fully outside the camera view (they draw no pixels)
-      const iso = worldToIso(p.x, p.y, 0);
+      const iso = worldToIsoInto(_isoScratchA, p.x, p.y, 0);
       const sf = iso.scaleFactor || 0;
       const pad = Math.max(70, 150 * Math.min(2.6, sf));
       const vis = iso.visible && iso.depth > 4 && iso.x > -pad && iso.x < W + pad && iso.y > -pad * 1.5 && iso.y < H + pad;
       rig.root.visible = vis;
-      if (!vis) { ensureRigBoneTextures(rig); continue; }
+      if (!vis) { if (!rig.boneTexDone) { rig.boneTexDone = true; ensureRigBoneTextures(rig); } continue; }
       if (stride > 1 && !celebrating && p !== controlledPlayer && ball.owner !== p) {
         const dx = p.x - ball.x, dy = p.y - ball.y;
         if (dx * dx + dy * dy > 620 * 620 && ((frameNo + i) % stride) !== 0) continue;

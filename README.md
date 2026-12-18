@@ -5,7 +5,8 @@ Six Rings ISO — 8v8 street soccer (V18). Play it at https://aryansharoragt-cry
 - `index.html` — page markup. Loads the files below with plain tags, so it also works from disk with a double-click.
 - `css/tailwind.css` — compiled Tailwind utility classes.
 - `css/game.css` — game styles (HUD, menus, subs panel).
-- `js/game.js` — game logic: match, physics, rules, stamina, subs, HUD, 2D arena drawing.
+- `js/game-*.js` — game logic, split by area in V23 and loaded in this order: `game-config`, `game-audio`, `game-state`, `game-squad`, `game-movement`, `game-shooting`, `game-input-ai`, `game-ball`, `game-camera-fx`, `game-arena`, `game-render-player2d`, `game-render-frame`, `game-hud`, `game-team-ui`, `game-modes-ui`, `game-input`, `game-rules`, `game-restarts`, `game-api`, `game-loop`.
+- `js/v21-net.js`, `js/v21-sync.js`, `js/v21-ui.js` — online play: Supabase transport, state sync and online menus.
 - `js/model-data.js` — embedded base 3D player model (base64 GLB).
 - `js/three-bundle.js` — three.js + GLTFLoader, MeshoptDecoder, SkeletonUtils.
 - `js/iso3d.js` — isometric 3D renderer: players, bench, stadium, camera, quality.
